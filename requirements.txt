@@ -1,5 +1,4 @@
-# Main application packages (same versions as the course's Station Bar API).
-# == selects an exact version; pip also installs the packages these depend on.
+# Main application packages. == selects an exact version; pip also installs the packages these depend on.
 
 # FastAPI: routes, request handling and automatic API documentation.
 fastapi==0.143.0
@@ -7,3 +6,9 @@ fastapi==0.143.0
 pydantic==2.14.0
 # Uvicorn: runs the application and listens for HTTP requests.
 uvicorn==0.54.0
+# SQLModel (on SQLAlchemy): maps the classes in movematch/database.py to tables of the SQLite database.
+sqlmodel==0.0.50
+# pwdlib with Argon2: hashes and verifies passwords (movematch/security.py).
+pwdlib[argon2]==0.4.2
+# Reads the login form of the Swagger UI (OAuth2 password flow, POST /auth/token).
+python-multipart==0.0.32

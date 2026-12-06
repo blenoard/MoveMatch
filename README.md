@@ -1,8 +1,8 @@
 # MoveMatch
 
-**Current stage:** Milestone 3 (integration). All 11 operations of the OpenAPI contract are implemented and tested, and a browser interface connects both workflows to the API and the stored data (see [Integration](#integration-milestone-3)). The design from Milestone 1 was revised after the design coaching (see [Changes after the design coaching](#changes-after-the-design-coaching-5-october)). This README is updated throughout the project; we do not start a separate document for each milestone.
+**Current stage:** Milestone 4 (submission readiness). Both workflows run end to end in the browser and through the documented REST API, with a login, roles and access checks, and the data is stored in a relational SQLite database. 16 operations are implemented and covered by 130 automated tests (see [Submission readiness](#submission-readiness-milestone-4)). This README is updated throughout the project; we do not start a separate document for each milestone.
 
-The application is **not finished**: there is no login yet (the acting user is chosen in the interface and sent as a header), the data is stored in a JSON file and the marketplace filter runs in the browser. See [Known limitations](#known-limitations).
+**Quick start:** `pip install -r requirements-test.txt`, then `python -m uvicorn main:app`, open http://127.0.0.1:8000 and sign in as `lena` / `lena-demo-2026` (customer) or `keller` / `keller-demo-2026` (moving company). Details in [Execution](#5-execution); what is still open in [Known limitations](#known-limitations).
 
 ## Project overview
 
@@ -20,6 +20,17 @@ With MoveMatch, a customer describes the move **once** in a standard form (addre
 | Younes   | Business rules (application logic) and behaviour tests | `movematch/service.py`, `tests/test_api.py` | Add the next rules (7: accept an offer, 8: edit/delete a request) with tests |
 | Leutrim  | HTTP interface and project setup | `movematch/api.py`, `movematch/models.py`, `movematch/main.py`, `requirements*.txt`, `pytest.ini`, `.gitignore` | Add the next endpoints (list offers of a request, accept an offer) |
 | Salahdin | OpenAPI contract and contract test | `contracts/movematch.openapi.yaml`, `tests/test_contract.py`, `data/*.json` | Keep the contract and the implementation reconciled; set more operations to `implemented` / `tested` |
+
+**Contribution overview across the milestones** (from the commit history and this README; commit counts are not a measure of effort):
+
+| Member | Milestone 1 (design) | Milestone 2 (backend) | Milestone 3 (integration) | Milestone 4 (submission readiness) |
+|---|---|---|---|---|
+| Blenoard | README, workflows, sketches, sample data, revision after coaching | README, JSON storage and seed data, Codespaces setup | *to be added* | SQLite persistence, login and access checks, security tests, contract and README update |
+| Younes | *to be added* | Business rules and behaviour tests | *to be added* | *to be added* |
+| Leutrim | *to be added* | FastAPI interface, data models, project setup | *to be added* | *to be added* |
+| Salahdin | *to be added* | OpenAPI contract and contract test | Browser interface, all 11 operations, contract and tests, README | *to be added* |
+
+Cells marked *to be added* are completed by the team before the submission (discussions, reviews and checks do not show in the commit history).
 
 These are starting responsibilities, not permanent silos. Everyone reviews the whole project and should be able to explain it in coaching. Code was drafted with AI assistance (see References) and is reviewed by the person responsible for the file.
 
@@ -140,7 +151,7 @@ All example data is fictional.
 - Units are part of the key name (`distanceKm`, `volumeM3`); prices are whole CHF with a separate `currency` field.
 - The reference `MM-1042` is only a display format: it is built from the request ID (`"MM-"` + ID) and returned as a read-only field `reference`. It is not stored separately, so it cannot disagree with the ID.
 - An offer references its request (`movingRequestId`) and company (`companyId`). There is no `acceptedOfferId` on the request: the accepted offer is the offer of that request with status `accepted` (at most one per request). Storing it in both places would allow the two to disagree.
-- `customerId` and `companyId` are not sent in the body. They belong to the logged-in user. Until the security lesson the interface offers a list of demo users, and the choice is sent as the header `X-Customer-Id` or `X-Company-Id`.
+- `customerId` and `companyId` are not sent in the body. They belong to the signed-in user and are taken from the session (Milestone 4; in Milestone 3 the temporary headers `X-Customer-Id` / `X-Company-Id` stood in for the login).
 - Status values: request `open`, `offers_received`, `assigned`, `completed`; offer `pending`, `accepted`, `declined`. A deleted request or offer is really removed, so there is no `withdrawn` status.
 
 ### Business rules and possible operations
@@ -190,10 +201,14 @@ These are the ideas in plain language. The contract with the concrete endpoints 
 | Distance | Customer enters an approximate value in km | Ask in coaching; check a postal-code table as alternative |
 | Price formula and rates | Draft (see business rule 3) | Validate rates with one real quote or a moving company website |
 | Accepting an offer as an API operation | Decided: explicit action endpoint `POST /offers/{offer_id}/accept` | Done; confirm the choice in the integration coaching (16 Nov) |
-| User table(s) and roles | Undecided | Define together in the persistence/security lessons (security class 23 Nov) |
+| User table(s) and roles | Decided: one table `account` (username, password hash, role, link to a customer or a company); roles `customer` and `company` with fixed permissions | Done in Milestone 4 (see [Security](#security-milestone-4)) |
 | Frontend technology | Decided: plain HTML, CSS and JavaScript, served by the FastAPI application under `/app`; the browser calls the API with `fetch` | Done for both workflows (see Integration) |
 | API testing with Postman | Not used — none of us has worked with Postman so far | We test with automated pytest tests and the Swagger UI (`/docs`) using the sample JSON in `data/` |
-| Who is the acting user without login? | Decided for now: the temporary headers `X-Company-Id` and `X-Customer-Id` name the acting user; unknown user → 422 | Replace by real login and access checks in the security lesson (23 Nov) |
+| Who is the acting user? | Decided: the user of the session (login). The temporary headers `X-Company-Id` / `X-Customer-Id` of Milestone 3 were removed | Done in Milestone 4 |
+| Storage | Decided: SQLite with SQLModel instead of the JSON file, because requests, items, offers and accounts are related records and accepting an offer must change several records at once (all or nothing) | Done in Milestone 4 (see [Data model](#data-model-milestone-4)) |
+| Login method | Decided: own accounts with session cookie and CSRF token, as in the course walkthrough; Bearer token for the Swagger UI and curl. A managed provider (Auth0) was not needed for fictional demo users | Done in Milestone 4 |
+| Marketplace filter | Decided: in the API (`dateFrom`, `dateTo`, `place`), no longer in the browser | Done in Milestone 4 |
+| Review step before publishing (sketch 1) | Decided: public operation `POST /price-estimates` calculates the range without saving | Done in Milestone 4 |
 | Flat offer endpoint | Decided: `POST /offers` with `movingRequestId` in the body, `GET/DELETE /offers/{offer_id}` | Done: `GET /offers?movingRequestId=` lists the offers of a request |
 | Comparing external APIs (e.g. a distance/maps service) | Not done yet | Only relevant if we pursue the distance extension above |
 
@@ -234,13 +249,30 @@ We did not take minutes. The main feedback we recorded: add all operations of th
 - **Next step:** replace the demo headers by a login with roles after the security lesson (23 Nov) and check it with tests that try to change requests and offers of other users. Responsible person: to be agreed in the team.
 - **Agreed in the coaching:** to be filled in after the meeting.
 
+### Changes after the integration coaching (16 November)
+
+The task for after this coaching was to record integration corrections and to identify the operations that need access protection. *Specific feedback from the meeting: to be added by the team.*
+
+**Operations that need access protection** (decided and implemented in Milestone 4): everything except the furniture catalogue, the price estimate and the interface itself. Who may do what is listed in the [permission table](#who-may-do-what).
+
+**Changes made for Milestone 4:**
+
+- Login with roles, sessions and CSRF protection; ownership checks for requests and offers (`movematch/security.py`, `movematch/api.py`, `movematch/service.py`).
+- Relational SQLite database instead of the JSON file (`movematch/database.py`); `movematch/storage.py` was removed.
+- Review step from sketch 1: the customer sees the price range before publishing (`POST /price-estimates`).
+- The marketplace filter runs in the API; "My offers" uses `GET /offers` (only the offers of the signed-in company).
+- Start page for visitors with the login; the demo user list in the header was removed.
+- The sample dates were moved to March 2027, so that the demo data lies in the future when the project is evaluated.
+- Contract, tests and this README updated.
+
 ### Milestone progress
 
 | Milestone | Available evidence | Status / next step |
 |---|---|---|
 | 1 — Design draft | Analysis, workflows A and B, sketches in `sketches/`, sample JSON in `data/`, proposed operations, open questions | Committed and revised after coaching (see above) |
 | 2 — Contract and available implementation | `contracts/movematch.openapi.yaml` (11 operations, 5 of them implemented and tested at that time), FastAPI backend in `movematch/`, 49 automated tests in `tests/` | Committed; feedback recorded above |
-| 3 — Integration | Frontend decision, all 11 operations implemented and tested (83 automated tests), browser interface in `frontend/`, one traced workflow with a success and an error case | Committed for the coaching on 16 Nov; next: login and access checks |
+| 3 — Integration | Frontend decision, all 11 operations implemented and tested (83 automated tests), browser interface in `frontend/`, one traced workflow with a success and an error case | Committed for the coaching on 16 Nov |
+| 4 — Submission readiness | Login, roles and ownership checks, SQLite database, review step, marketplace filter in the API, 16 operations and 130 automated tests (incl. 31 security checks), setup instructions | Committed for the final coaching; remaining corrections in [Submission readiness](#submission-readiness-milestone-4) |
 
 Contributions and decisions are described in this README; commit counts are not a measure of individual effort.
 
@@ -250,29 +282,35 @@ Contributions and decisions are described in this README; commit counts are not 
 
 | Layer | File | Responsibility |
 |---|---|---|
-| HTTP interface | `movematch/api.py`, `movematch/models.py` | Parses and validates input (types, formats), calls the service, maps results and errors to status codes and the common error body `{"code", "message"}` |
-| Application logic | `movematch/service.py` | The business rules; no HTTP or FastAPI code. Raises `MoveMatchError` (`invalid_input`, `not_found`, `conflict`) |
-| Persistence | `movematch/storage.py`, `movematch/seed.json` | Reads and writes one JSON file (`movematch-data.json`) safely; creates it from the seed data on the first start |
+| HTTP interface | `movematch/api.py`, `movematch/models.py` | Parses and validates input (types, formats), identifies the user (session), checks the role's permission and CSRF, calls the service, maps results and errors to status codes and the common error body `{"code", "message"}` |
+| Authentication | `movematch/security.py` | Password hashing (pwdlib, Argon2), sessions, roles and permissions; no FastAPI code |
+| Application logic | `movematch/service.py` | The business rules and the ownership checks; no HTTP or FastAPI code. Raises `MoveMatchError` (`invalid_input`, `not_found`, `conflict`, `forbidden`) |
+| Persistence | `movematch/database.py`, `movematch/seed.json` | SQLite tables mapped with SQLModel; creates `movematch.db` and fills it from the seed data on the first start |
 | Contract | `contracts/movematch.openapi.yaml` | Describes every operation with schemas, examples and errors, and its status: `planned`, `implemented` or `tested` |
 | Interface | `frontend/index.html`, `frontend/app.js`, `frontend/style.css` | Builds the pages in the browser, calls the API with `fetch` and shows the answers and error messages. Contains no business rules |
 
-The service receives the store and the current date through its constructor (dependency injection), so tests can use a temporary file and a fixed date.
+The services receive the database engine and the current date through their constructors (dependency injection), so tests can use a temporary database and a fixed date.
 
 ### Operations: planned / implemented / tested
 
-| Operation | Endpoint | Status |
-|---|---|---|
-| List furniture types | `GET /furniture-types` | tested |
-| List moving requests | `GET /moving-requests` | tested (no filters yet) |
-| Create moving request | `POST /moving-requests` (header `X-Customer-Id`) | tested |
-| Read one moving request | `GET /moving-requests/{id}` | tested |
-| Change moving request | `PUT /moving-requests/{id}` | tested |
-| Delete moving request | `DELETE /moving-requests/{id}` | tested |
-| List offers of a request | `GET /offers?movingRequestId=` | tested |
-| Create offer | `POST /offers` (header `X-Company-Id`) | tested |
-| Read one offer | `GET /offers/{id}` | tested |
-| Withdraw offer | `DELETE /offers/{id}` | tested |
-| Accept offer | `POST /offers/{id}/accept` | tested |
+| Operation | Endpoint | Who | Status |
+|---|---|---|---|
+| Sign in (browser) | `POST /auth/login` | everyone | tested |
+| Sign in (Swagger UI, curl) | `POST /auth/token` | everyone | tested |
+| Read the signed-in user | `GET /auth/me` | signed in | tested |
+| Sign out | `POST /auth/logout` | signed in | tested |
+| List furniture types | `GET /furniture-types` | public | tested |
+| Calculate a price range without saving | `POST /price-estimates` | public | tested |
+| List moving requests (own / marketplace with filters) | `GET /moving-requests?dateFrom=&dateTo=&place=` | signed in | tested |
+| Create moving request | `POST /moving-requests` | customer | tested |
+| Read one moving request | `GET /moving-requests/{id}` | owner, or company (see below) | tested |
+| Change moving request | `PUT /moving-requests/{id}` | owner | tested |
+| Delete moving request | `DELETE /moving-requests/{id}` | owner | tested |
+| List offers (of a request, or all own offers) | `GET /offers[?movingRequestId=]` | signed in | tested |
+| Create offer | `POST /offers` | company | tested |
+| Read one offer | `GET /offers/{id}` | its company or the customer of the request | tested |
+| Withdraw offer | `DELETE /offers/{id}` | its company | tested |
+| Accept offer | `POST /offers/{id}/accept` | the customer of the request | tested |
 
 ### Where the business rules are enforced
 
@@ -289,17 +327,74 @@ The service receives the store and the current date through its constructor (dep
 | 9 Withdraw only while pending; last pending offer → request `open` | implemented | `service.delete_offer` → 409 |
 | 10 `completed` after the moving date | implemented | `service.present` (derived when the request is read, not stored) |
 
+Rule 5 is also protected by a unique constraint (`offer.moving_request_id`, `offer.company_id`) in the database, and accepting an offer (rule 7) runs in one database transaction.
+
+### Data model (Milestone 4)
+
+Relational SQLite database `movematch.db`, mapped with SQLModel in [`movematch/database.py`](movematch/database.py). The API still returns the same JSON shapes as before; `service.present` converts the rows.
+
+```
+customer 1 ──< moving_request 1 ──< request_item >── 1 furniture_type
+   │                │
+   │                └──< offer >── 1 company 1 ──< company_region
+   │                                    │
+   └────────── account ─────────────────┘        account 1 ──< user_session
+```
+
+| Table | Key and relations | Purpose |
+|---|---|---|
+| `furniture_type` | `id` | Catalogue with the volume per piece (rule 3) |
+| `customer`, `company`, `company_region` | `id`; `company_region` (`company_id`, `canton`) | Customers, companies and the cantons a company serves |
+| `account` | `id`; `customer_id` or `company_id` | Login: username, Argon2 password hash and role |
+| `user_session` | SHA-256 of the token; `account_id` | Active sessions with CSRF token and expiry (8 hours) |
+| `moving_request` | `id` (AUTOINCREMENT, never reused); `customer_id` | Addresses, distance, date, volume, price range and status |
+| `request_item` | (`moving_request_id`, `furniture_type_id`) | Quantity per furniture type; deleted with the request (`ON DELETE CASCADE`) |
+| `offer` | `id` (AUTOINCREMENT); `moving_request_id`, `company_id`, unique together | Price, message and status; deleted with the request |
+
+Why SQLite: the records are related (an offer belongs to a request and a company), accepting an offer changes several records at once and must not be half done, and the database is still one local file, so the setup stays one command. A database server (e.g. PostgreSQL) is not needed for one local process.
+
+### Security (Milestone 4)
+
+We followed the course walkthrough "Login and permissions": **account → session → role → permissions**, checked on the server before the service is called.
+
+- **Passwords** are stored only as Argon2 hashes (`pwdlib`). A wrong username and a wrong password give the same answer (`401`).
+- **Sessions:** a login creates a random token. The browser keeps it in an **HttpOnly** cookie (`SameSite=Lax`, 8 hours), so JavaScript cannot read it. Only a SHA-256 hash of the token is stored. Signing out deletes the session on the server.
+- **CSRF:** every changing request (POST, PUT, DELETE) that uses the cookie must repeat the session's CSRF token in the header `X-CSRF-Token`; otherwise `403 csrf_failed`. The interface receives the token at login (`/auth/login`, `/auth/me`).
+- **API clients** (Swagger UI "Authorize", curl) use `POST /auth/token` and send `Authorization: Bearer <token>`; no CSRF token is needed, because a browser never attaches this header by itself.
+- **Roles** are stored on the server; the browser never sends a role or a user ID. The customer or company of a new request or offer always comes from the session (an extra `customerId` or `companyId` in the body is rejected with `422`).
+- **Order of checks:** not signed in → `401`; wrong role → `403`; invalid input → `422`; not found → `404`; not the own record → `403`; business rule → `409` / `422`.
+- **Interface:** the pages hide buttons a role cannot use, but the server enforces every rule. All values from the API are escaped before they are inserted into the page. The pages under `/app` are sent with a Content-Security-Policy (`default-src 'self'`) and `X-Frame-Options: DENY`.
+
+#### Who may do what
+
+| Action | Visitor | Customer | Company |
+|---|---|---|---|
+| Start page, furniture catalogue, price estimate | yes | yes | yes |
+| Create a moving request | 401 | yes (as itself) | 403 |
+| See moving requests | 401 | only its own | marketplace (`open`, `offers_received`) and requests it made an offer on |
+| Change or delete a moving request | 401 | only its own | 403 |
+| See offers | 401 | offers on its own requests | only its own offers (competitors' prices stay private) |
+| Submit an offer | 401 | 403 | yes (as itself) |
+| Withdraw an offer | 401 | 403 | only its own |
+| Accept an offer | 401 | only on its own request | 403 |
+
+The checks are in `permission(...)` and `current_user` in [`movematch/api.py`](movematch/api.py) (role, session, CSRF) and in `can_see_request`, `own_request` and `can_see_offer` in [`movematch/service.py`](movematch/service.py) (ownership). [`tests/test_security.py`](tests/test_security.py) tries every protected operation as a visitor, with the wrong role and on another user's record, and checks that the stored data stays unchanged.
+
 ### Known limitations
 
-- No login: the interface offers a list of demo users and sends the choice as `X-Customer-Id` or `X-Company-Id`. There is no ownership check yet, so anyone can change, delete, accept or withdraw on behalf of others (security lesson 23 Nov).
-- The price range is calculated when the request is published. The separate review step from sketch 1 (see the range first, then publish) is not built; instead a request can be changed or deleted while it is `open`.
-- The marketplace filter (date, city or postal code) runs in the browser; the API returns all requests. A filter by canton is not available.
-- "My offers" collects the offers request by request, because the contract has no operation for the offers of one company.
-- Error messages are shown as the API returns them, including the field name (for example `movingDate: must not lie in the past.`).
-- The seed data (requests 1038, 1042 and 1047; customers 1 and 2; companies 7, 8 and 9) has moving dates in November 2026. Open requests whose date has passed stay listed; only `assigned` requests change to `completed`.
-- JSON file instead of a database; the real persistence follows in the persistence lesson.
+- **Demo accounts only:** there is no registration, password change or account recovery; the five fictional accounts are created from `movematch/seed.json`, where their demo passwords are written in plain text so that the lecturer can sign in (the database stores only hashes). For a real deployment the seed accounts would be removed.
+- No limit on failed logins (throttling) and no account lockout; sessions are kept in the database of this one process.
+- The session cookie is only marked `Secure` with `MOVEMATCH_SECURE_COOKIES=1`, because the local start uses plain HTTP.
+- Companies are not linked to the regions they serve when browsing: the marketplace shows all open requests (the cantons are stored in `company_region`, but there is no canton filter yet).
+- The distance is entered by the customer; there is no maps API.
+- The names of the companies on the offer cards come from a list in `frontend/app.js` (seed data), because the API has no company operation.
+- An accepted offer cannot be cancelled (out of scope for version 1, see decisions).
+- Open requests whose moving date has passed stay on the marketplace; only `assigned` requests change to `completed`.
+- No public deployment; the application is run locally or in Codespaces.
 
 ### Integration (Milestone 3)
+
+*This section describes the state of Milestone 3. Since Milestone 4 the customer comes from the login instead of the header `X-Customer-Id`, the price range is shown in a review step before publishing, and the start page with the login exists.*
 
 **Frontend choice.** Plain HTML, CSS and JavaScript in `frontend/`, served by the same FastAPI application under `/app`. The HTML is produced in the browser (`frontend/app.js`) and the browser calls the API directly with `fetch`; there is no frontend server and no build step. Our reasons: one start command and one port, no second technology to learn before the security lesson, and every request can be followed in the network tab of the browser. FastAPI only delivers the three static files (`app.mount("/app", ...)` at the end of `create_app` in `movematch/api.py`).
 
@@ -344,7 +439,7 @@ Also clicked through with the expected result: withdrawing a pending offer under
 
 ## 5. Execution
 
-Requires Python 3.13 (earlier 3.x may work).
+Requires Python 3.12 or newer (tested with 3.13). Run all commands in the repository root.
 
 ```
 python -m venv .venv
@@ -353,7 +448,22 @@ pip install -r requirements-test.txt
 python -m uvicorn main:app --reload
 ```
 
-The application runs at http://127.0.0.1:8000 and only this one process has to keep running. The browser interface is at http://127.0.0.1:8000/app/ and the interactive API documentation (Swagger UI) at http://127.0.0.1:8000/docs (the start address leads there). The file `movematch-data.json` is created on the first start; delete it (with the server stopped) to reset to the seed data.
+Only this one process has to keep running (stop it with `Ctrl+C`). Open:
+
+- http://127.0.0.1:8000 — the interface (start page with the login; the address leads to `/app/`)
+- http://127.0.0.1:8000/docs — the interactive API documentation (Swagger UI)
+
+On the first start the database file `movematch.db` is created and filled with the fictional seed data from `movematch/seed.json`. To reset everything, stop the server, delete `movematch.db` and start again. Optional settings: `MOVEMATCH_DATABASE=<path>` uses another database file; `MOVEMATCH_SECURE_COOKIES=1` marks the session cookie as HTTPS-only.
+
+### Demo accounts (fictional)
+
+| Username | Password | Role | Belongs to | Seed data |
+|---|---|---|---|---|
+| `lena` | `lena-demo-2026` | customer | Lena Meier (customer 1) | request MM-1042 with two pending offers |
+| `marc` | `marc-demo-2026` | customer | Marc Weber (customer 2) | MM-1038 (assigned), MM-1047 (open) |
+| `keller` | `keller-demo-2026` | company | Umzüge Keller GmbH (7) | accepted offer on MM-1038 |
+| `rhein` | `rhein-demo-2026` | company | Rhein Transport AG (8) | pending offer on MM-1042 |
+| `zuegelprofi` | `zuegelprofi-demo-2026` | company | Zügelprofi Basel (9) | pending offer on MM-1042 |
 
 ### Start in GitHub Codespaces (no local installation)
 
@@ -363,30 +473,35 @@ The application runs at http://127.0.0.1:8000 and only this one process has to k
    pip install -r requirements-test.txt
    python -m uvicorn main:app
    ```
-3. Click **Open in Browser** in the "Port 8000" notification. The Swagger UI opens; there, **Try it out → Execute** runs a request. Replace `/docs` by `/app/` in the address to open the interface.
-4. Run `python -m pytest` in a second terminal to execute the tests. Stop the server with `Ctrl+C`.
+3. Click **Open in Browser** in the "Port 8000" notification (or open the **Ports** tab, port 8000). The start page with the login opens; add `/docs` to the address for the Swagger UI.
+4. Run `python -m pytest` in a second terminal to execute the tests.
 
 ### Demo in the interface
 
-Open http://127.0.0.1:8000/app/. All data is fictional; use a moving date in the future.
+All data is fictional; use a moving date in the future.
 
-1. Acting as **Lena Meier**: **New request**, fill in the form (for example 4057 Basel, floor 3 → 8004 Zürich, floor 1 with lift, 90 km, 1 sofa, 1 bed, 2 wardrobes, 20 boxes) and publish. The request appears with the price range CHF 1200 – 1600.
-2. Try the same with a date in the past: the message appears below the form, the input stays and nothing is saved.
-3. Acting as **Umzüge Keller GmbH**: **Marketplace**, open the new request, enter 1750 (rejected, range shown), then 1450 (saved, listed under **My offers**).
-4. Acting as **Lena Meier** again: open the request, **Accept offer** and confirm. The request is `assigned` and the offer `accepted`.
+1. Sign in as **lena**. **New request**: 4057 Basel, floor 3 → 8004 Zürich, floor 1 with lift, 90 km, a date in the future, 1 sofa, 1 bed, 2 wardrobes, 20 boxes. **Calculate price range** shows the review with CHF 1200 – 1600; nothing is saved yet. **Publish request** saves it.
+2. Try a date in the past: the message appears below the form, the input stays and nothing is saved.
+3. **Sign out**, sign in as **keller**. **Marketplace**: filter by "Zürich", open the new request, enter 1750 (rejected, range shown), then 1450 (saved, listed under **My offers**).
+4. Sign in as **lena** again: open the request, **Accept offer** and confirm. The request is `assigned`, the offer `accepted`.
+5. Access check: sign in as **marc**; Lena's request does not appear under **My requests**, and the API answers `403` for `GET /moving-requests/1042`.
 
 ### Demo (Swagger UI or curl)
 
-1. `GET /moving-requests/1042` → 200, `reference` `MM-1042`, price range 1200–1600.
-2. `POST /offers` with header `X-Company-Id: 7` and body from `data/create-offer.json` → 201, `Location: /offers/311`, status `pending`.
-3. Repeat step 2 → 409 (company already has an offer, rule 5).
-4. `POST /offers` with header `X-Company-Id: 7` and body `{"movingRequestId": 1047, "price": 1750}` → 422 (range of this request is 700–900, rule 4).
-5. `POST /offers` for `movingRequestId` 1038 → 409 (request is assigned, rule 6).
-6. `DELETE /offers/311` → 204; `GET /offers/311` → 404.
-7. `DELETE /offers/305` → 409 (accepted offers are binding, rule 9).
+In the Swagger UI click **Authorize**, enter a username and password from the table above (leave the other fields empty) and click **Authorize**. Then:
+
+1. As `keller`: `GET /moving-requests` → 200, the marketplace (MM-1042, MM-1047). `GET /moving-requests?place=zürich` → only MM-1042.
+2. As `keller`: `POST /offers` with the body from `data/create-offer.json` → 201, `Location: /offers/311`, status `pending`. Repeat → 409 (rule 5).
+3. As `keller`: `DELETE /offers/309` → 403 (offer of Rhein Transport). `POST /moving-requests` → 403 (wrong role).
+4. Log out in the dialog and call `GET /moving-requests` → 401. `POST /price-estimates` with `data/create-moving-request.json` → 200 without login.
+5. As `lena`: `POST /offers/309/accept` → 200; the request is `assigned`, offer 310 `declined`.
+
+With curl:
 
 ```
-curl -X POST http://127.0.0.1:8000/offers -H "Content-Type: application/json" -H "X-Company-Id: 7" -d @data/create-offer.json
+TOKEN=$(curl -s -X POST http://127.0.0.1:8000/auth/token -d "username=keller&password=keller-demo-2026" | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+curl -X POST http://127.0.0.1:8000/offers -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @data/create-offer.json
+curl http://127.0.0.1:8000/moving-requests          # without the token: 401
 ```
 
 ### Tests
@@ -395,10 +510,64 @@ curl -X POST http://127.0.0.1:8000/offers -H "Content-Type: application/json" -H
 python -m pytest
 ```
 
-`tests/test_api.py` checks the offer operations and `tests/test_requests.py` the operations added in Milestone 3: success, invalid input and conflicts against the planned errors in `data/error-examples.json`. `tests/test_contract.py` checks that the contract and the implementation agree (operations, status codes, data shapes, real responses and all examples). The tests of Milestone 3 run with a fixed date, so their result does not depend on the day.
+130 automated checks; each test uses a fresh temporary database and a fixed date (15 February 2027), so the result does not depend on the day or on your own data.
+
+| File | Checks |
+|---|---|
+| `tests/test_api.py` | Offer operations: success, invalid input (422), conflicts (409), 404, persistence after a restart |
+| `tests/test_requests.py` | Moving requests, price estimate, marketplace filters, accepting an offer, rule 10, persistence |
+| `tests/test_security.py` | Login and wrong login, password and token hashes, logout, expired session, CSRF, visitor (401), wrong role (403) and other users' records (403), each with a check that the stored data is unchanged |
+| `tests/test_contract.py` | The contract and the implementation agree: operations, status codes, schemas, real responses, all examples and the planned errors in `data/error-examples.json` |
+
+The tests use Argon2 with lower cost settings to run quickly (`tests/conftest.py`); the application uses the recommended settings.
+
+## Submission readiness (Milestone 4)
+
+### Requirements of the project assignment
+
+| Requirement | Where it is met |
+|---|---|
+| Coherent workflow, users and user stories | [Analysis](#1-analysis): Workflows A and B; both run end to end in the interface |
+| Usable web interface on desktop and mobile | `frontend/` (one column on a phone, tables on a desktop); start page for visitors |
+| Documented REST API; OpenAPI corresponds to the implementation | [`contracts/movematch.openapi.yaml`](contracts/movematch.openapi.yaml) and `/docs`; checked by `tests/test_contract.py` |
+| CRUD for the core entities with business rules | Moving requests (create, read, change, delete) and offers (create, read, withdraw, accept); rules 1–10 |
+| Separation of API, service and persistence | [Responsibilities of the layers](#responsibilities-of-the-layers) |
+| Relational data model and persistent data | [Data model](#data-model-milestone-4): SQLite with SQLModel; data survives a restart (tested) |
+| Authentication and access checks with tests of permitted and denied operations | [Security](#security-milestone-4) and `tests/test_security.py` |
+| Public information for visitors | Start page, furniture catalogue and price estimate without login |
+| Tests of success, invalid input and failure cases; reproducible setup | [Tests](#tests) and [Execution](#5-execution) |
+
+### What we checked by hand
+
+Run through in Chrome against a fresh database on 6 December 2026 (a scripted browser run that clicks through the interface like a user); every success was confirmed by reading the data back from the API. Each team member repeats this demo by hand before the submission.
+
+| Case | Action or input | Expected result | Observed result |
+|---|---|---|---|
+| Wrong login | `lena` with a wrong password | Message at the form, no session | "Username or password is wrong. (HTTP 401)" below the form |
+| Review step | Lena enters the sample move and clicks **Calculate price range** | Review with 10.5 m³ and CHF 1200 – 1600, nothing saved | As expected; `GET /moving-requests` still returned only MM-1042 |
+| Publish | **Publish request** | Request MM-1048 `open` | "Request MM-1048 is published. Price range: CHF 1200 – 1600." |
+| Marketplace filter | `keller` filters by "zürich" | MM-1042 and MM-1048 | As expected |
+| Price outside the range | `keller` offers CHF 1750 | 422, input kept | "Price: must be between 1200 and 1600 CHF. (HTTP 422)" at the price field |
+| Offer and "My offers" | `keller` offers CHF 1450 | Offer `pending`, listed with the accepted offer on MM-1038 | As expected |
+| Page reload | Reload the page while signed in | Still signed in (session cookie) | As expected |
+| Accept | `lena` accepts the offer and confirms | Request `assigned`, offer `accepted` | "Offer accepted. Your move is booked with Umzüge Keller GmbH for CHF 1450." |
+| Phone layout | Width 390 px | One column, readable | As expected |
+| Denied access | Requests of other users, wrong role, missing CSRF token, signed out | 403 / 401, data unchanged | Covered by `tests/test_security.py` (all passing) |
+
+### Completed and outstanding
+
+- **Completed:** both workflows with login; all 16 operations implemented and tested; relational database; access checks; setup instructions for local and Codespaces; contract and README updated.
+- **Outstanding before the final submission:**
+  - Each team member reproduces the setup once from this README on their own computer (assignment: "another group member should be able to reproduce the setup") and the team confirms the Milestone 4 contributions in the table above.
+  - Record the presentation (max. 20 minutes) and add the link here: *link follows*.
+  - Record the feedback of the final coaching below and fix what is agreed.
+  - Submit the repository link in Moodle and check that the lecturer has access.
+- **Agreed in the final coaching:** *to be filled in after the meeting.*
 
 ## 6. References and acknowledgements
 
 - Course material Web-based Applications HS26 (FHNW, Dr. Devid Montecchiari): "Networks, the Web and APIs", "Web engineering and application design", "API design and lifecycle", project assignment and Milestone 1 README template.
 - Sketches, the data model diagram and the sample data were created digitally; parts of the text, sketches, sample data and the code (backend, tests, contract) were drafted with AI assistance (Claude) and reviewed and adapted by the team.
 - The browser interface and the operations added in Milestone 3 were also drafted with AI assistance (Claude) and are reviewed by the team.
+- Milestone 4 (database, login and access checks, tests, contract and README update) was also drafted with AI assistance (Claude) and is reviewed by the team.
+- Course walkthroughs "Persistence and ORM" and "Login and permissions" (Station Bar reference); libraries: FastAPI, SQLModel, pwdlib.
