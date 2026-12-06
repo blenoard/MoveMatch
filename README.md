@@ -96,6 +96,20 @@ These are starting responsibilities, not permanent silos. Everyone reviews the w
 
 ### Screens and navigation
 
+#### The interface (Milestone 4)
+
+How the implemented interface looks with the demo data (screenshots in `docs/screenshots/`):
+
+| Start page with login | My requests (customer) |
+|---|---|
+| ![Start page](docs/screenshots/start-page.png) | ![My requests of Tobias](docs/screenshots/my-requests.png) |
+| **Comparing offers** | **Marketplace (moving company)** |
+| ![Offer comparison of MM-1029](docs/screenshots/compare-offers.png) | ![Marketplace of Umzüge Keller](docs/screenshots/marketplace.png) |
+
+On a phone the tables become one card per row: ![Marketplace on a phone](docs/screenshots/marketplace-phone.png)
+
+#### Sketches from Milestone 1
+
 Digital versions of our sketches:
 
 ![Workflow A – input, review, success](sketches/01-customer-create-request.png)
@@ -264,6 +278,7 @@ The task for after this coaching was to record integration corrections and to id
 - Start page for visitors with the login; the demo user list in the header was removed.
 - The sample dates were moved to March 2027, so that the demo data lies in the future when the project is evaluated.
 - Contract, tests and this README updated.
+- Interface: more demo data (10 requests, 5 customers, 14 offers, 8 furniture types), summary figures on every page, a progress bar for each request (published → offers received → booked → completed), an offer comparison that marks the lowest price and shows where each price lies in the range, a start page that explains the idea and the price formula, one-click demo sign-in, empty states, and a phone layout in which tables become cards. Screens: see [The interface (Milestone 4)](#the-interface-milestone-4).
 
 ### Milestone progress
 
@@ -391,6 +406,8 @@ The checks are in `permission(...)` and `current_user` in [`movematch/api.py`](m
 - An accepted offer cannot be cancelled (out of scope for version 1, see decisions).
 - Open requests whose moving date has passed stay on the marketplace; only `assigned` requests change to `completed`.
 - No public deployment; the application is run locally or in Codespaces.
+- The start page names the demo password pattern and has one-click demo sign-in buttons, which is only acceptable because all accounts are fictional.
+- Request MM-1029 of the demo data moves on 27 February 2027; after that date it still shows as `offers received` (see the point on open requests above).
 
 ### Integration (Milestone 3)
 
@@ -459,11 +476,16 @@ On the first start the database file `movematch.db` is created and filled with t
 
 | Username | Password | Role | Belongs to | Seed data |
 |---|---|---|---|---|
-| `lena` | `lena-demo-2026` | customer | Lena Meier (customer 1) | request MM-1042 with two pending offers |
-| `marc` | `marc-demo-2026` | customer | Marc Weber (customer 2) | MM-1038 (assigned), MM-1047 (open) |
-| `keller` | `keller-demo-2026` | company | Umzüge Keller GmbH (7) | accepted offer on MM-1038 |
-| `rhein` | `rhein-demo-2026` | company | Rhein Transport AG (8) | pending offer on MM-1042 |
-| `zuegelprofi` | `zuegelprofi-demo-2026` | company | Zügelprofi Basel (9) | pending offer on MM-1042 |
+| `lena` | `lena-demo-2026` | customer | Lena Meier (customer 1) | MM-1042 with two pending offers; MM-1019 completed |
+| `marc` | `marc-demo-2026` | customer | Marc Weber (customer 2) | MM-1038 (booked), MM-1047 (open) |
+| `nina` | `nina-demo-2026` | customer | Nina Frei (customer 3) | MM-1021 (completed), MM-1036 (open) |
+| `tobias` | `tobias-demo-2026` | customer | Tobias Huber (customer 4) | MM-1029 with three pending offers to compare; MM-1046 (booked) |
+| `aylin` | `aylin-demo-2026` | customer | Aylin Demir (customer 5) | MM-1033 (open), MM-1044 (one offer) |
+| `keller` | `keller-demo-2026` | company | Umzüge Keller GmbH (7) | 2 jobs won, 1 pending offer |
+| `rhein` | `rhein-demo-2026` | company | Rhein Transport AG (8) | 1 job won, 2 pending offers |
+| `zuegelprofi` | `zuegelprofi-demo-2026` | company | Zügelprofi Basel (9) | 1 job won, 3 pending offers |
+
+The demo data (`movematch/seed.json`) contains 10 moving requests in eight cities, from published to completed, and 14 offers. On the start page, the buttons under "Try a demo account" sign in with one click.
 
 ### Start in GitHub Codespaces (no local installation)
 
@@ -490,7 +512,7 @@ All data is fictional; use a moving date in the future.
 
 In the Swagger UI click **Authorize**, enter a username and password from the table above (leave the other fields empty) and click **Authorize**. Then:
 
-1. As `keller`: `GET /moving-requests` → 200, the marketplace (MM-1042, MM-1047). `GET /moving-requests?place=zürich` → only MM-1042.
+1. As `keller`: `GET /moving-requests` → 200, the marketplace (six requests, sorted by moving date). `GET /moving-requests?place=zürich` → MM-1042 and MM-1033.
 2. As `keller`: `POST /offers` with the body from `data/create-offer.json` → 201, `Location: /offers/311`, status `pending`. Repeat → 409 (rule 5).
 3. As `keller`: `DELETE /offers/309` → 403 (offer of Rhein Transport). `POST /moving-requests` → 403 (wrong role).
 4. Log out in the dialog and call `GET /moving-requests` → 401. `POST /price-estimates` with `data/create-moving-request.json` → 200 without login.
@@ -510,7 +532,7 @@ curl http://127.0.0.1:8000/moving-requests          # without the token: 401
 python -m pytest
 ```
 
-130 automated checks; each test uses a fresh temporary database and a fixed date (15 February 2027), so the result does not depend on the day or on your own data.
+130 automated checks; each test uses a fresh temporary database with the small, fixed test data in `tests/fixtures/seed.json` and a fixed date (15 February 2027), so the result does not depend on the day, on your own data or on changes to the demo data.
 
 | File | Checks |
 |---|---|
@@ -546,9 +568,9 @@ Run through in Chrome against a fresh database on 6 December 2026 (a scripted br
 | Wrong login | `lena` with a wrong password | Message at the form, no session | "Username or password is wrong. (HTTP 401)" below the form |
 | Review step | Lena enters the sample move and clicks **Calculate price range** | Review with 10.5 m³ and CHF 1200 – 1600, nothing saved | As expected; `GET /moving-requests` still returned only MM-1042 |
 | Publish | **Publish request** | Request MM-1048 `open` | "Request MM-1048 is published. Price range: CHF 1200 – 1600." |
-| Marketplace filter | `keller` filters by "zürich" | MM-1042 and MM-1048 | As expected |
+| Marketplace filter | `keller` filters by "zürich" | MM-1042, MM-1033 and MM-1048 | As expected |
 | Price outside the range | `keller` offers CHF 1750 | 422, input kept | "Price: must be between 1200 and 1600 CHF. (HTTP 422)" at the price field |
-| Offer and "My offers" | `keller` offers CHF 1450 | Offer `pending`, listed with the accepted offer on MM-1038 | As expected |
+| Offer and "My offers" | `keller` offers CHF 1450 | Offer `pending`, listed with the other offers of Keller; "waiting for the customer" goes from 1 to 2 | As expected |
 | Page reload | Reload the page while signed in | Still signed in (session cookie) | As expected |
 | Accept | `lena` accepts the offer and confirms | Request `assigned`, offer `accepted` | "Offer accepted. Your move is booked with Umzüge Keller GmbH for CHF 1450." |
 | Phone layout | Width 390 px | One column, readable | As expected |
