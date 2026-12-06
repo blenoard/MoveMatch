@@ -1,0 +1,14 @@
+# Local working data (created on the first start from movematch/seed.json)
+movematch.db
+movematch.db-journal
+movematch-data.json
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+# Editors and systems
+.vscode/
+.idea/
+.DS_Store
