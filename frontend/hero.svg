@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="A moving truck between two houses">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcebf5"/><stop offset="1" stop-color="#f4f8fb"/></linearGradient>
+    <linearGradient id="truck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4a6b"/><stop offset="1" stop-color="#14324a"/></linearGradient>
+  </defs>
+  <rect width="480" height="300" rx="22" fill="url(#sky)"/>
+  <circle cx="392" cy="70" r="30" fill="#ffd59e"/>
+  <path d="M0 230c80-26 160-26 240-8s170 22 240-6v84H0Z" fill="#cfe3c8"/>
+  <!-- old home -->
+  <g transform="translate(34 118)">
+    <rect y="40" width="86" height="72" fill="#fff" stroke="#c9d6e0" stroke-width="2"/>
+    <path d="M-8 44 43 4l51 40Z" fill="#a9c2d4"/>
+    <rect x="14" y="58" width="20" height="20" fill="#dcebf5"/><rect x="52" y="70" width="20" height="42" fill="#f08a3c"/>
+  </g>
+  <!-- new home -->
+  <g transform="translate(362 110)">
+    <rect y="46" width="90" height="74" fill="#fff" stroke="#c9d6e0" stroke-width="2"/>
+    <path d="M-8 50 45 8l53 42Z" fill="#f08a3c"/>
+    <rect x="14" y="80" width="22" height="40" fill="#14324a"/><rect x="54" y="64" width="22" height="22" fill="#dcebf5"/>
+    <circle cx="72" cy="22" r="13" fill="#14324a"/><path d="m66 22 4 4 8-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <!-- road -->
+  <path d="M0 262h480" stroke="#b7c4cf" stroke-width="3" stroke-dasharray="14 12"/>
+  <!-- truck -->
+  <g transform="translate(150 150)">
+    <rect width="132" height="82" rx="8" fill="url(#truck)"/>
+    <path d="M132 30h38l22 26v26h-60Z" fill="#f08a3c"/>
+    <path d="M140 38h26l14 18h-40Z" fill="#dcebf5"/>
+    <g fill="#f6c89f" stroke="#c98a55" stroke-width="2">
+      <rect x="14" y="-22" width="34" height="26"/><rect x="52" y="-30" width="40" height="34"/><rect x="96" y="-16" width="26" height="20"/>
+    </g>
+    <text x="66" y="50" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="#fff">MoveMatch</text>
+    <circle cx="34" cy="86" r="15" fill="#2b2f36"/><circle cx="34" cy="86" r="6" fill="#c9d6e0"/>
+    <circle cx="160" cy="86" r="15" fill="#2b2f36"/><circle cx="160" cy="86" r="6" fill="#c9d6e0"/>
+  </g>
+</svg>

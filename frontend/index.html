@@ -4,17 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MoveMatch</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <h1>MoveMatch</h1>
+    <a class="brand" href="./" aria-label="MoveMatch start page">
+      <img src="logo.svg" alt="" width="34" height="34">
+      <span>Move<strong>Match</strong></span>
+    </a>
     <!-- Filled by app.js: "Signed in as ..." and the sign-out button, or nothing for visitors. -->
     <div id="account" class="user"></div>
   </header>
   <nav id="nav"></nav>
   <div id="notice" role="status" aria-live="polite"></div>
   <main id="view"></main>
+  <footer>MoveMatch · Group project Web-based Applications (FHNW, HS26) · All data in this demo is fictional.</footer>
   <script src="app.js"></script>
 </body>
 </html>
