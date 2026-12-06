@@ -181,7 +181,8 @@ class MoveMatchService:
         """Customer: their own requests. Company: the marketplace (requests that accept offers), filtered by
         moving date and by the postal code or city of either address."""
         with Session(self.engine) as session:
-            query = select(MovingRequest).order_by(MovingRequest.id)
+            # Sorted by moving date, so the next move comes first.
+            query = select(MovingRequest).order_by(MovingRequest.moving_date, MovingRequest.id)
             if actor.customer_id is not None:
                 query = query.where(MovingRequest.customer_id == actor.customer_id)
             else:

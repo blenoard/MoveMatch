@@ -20,6 +20,26 @@
       "id": 4,
       "name": "Moving box",
       "volumeM3": 0.15
+    },
+    {
+      "id": 5,
+      "name": "Table",
+      "volumeM3": 1.0
+    },
+    {
+      "id": 6,
+      "name": "Chair",
+      "volumeM3": 0.25
+    },
+    {
+      "id": 7,
+      "name": "Washing machine",
+      "volumeM3": 0.8
+    },
+    {
+      "id": 8,
+      "name": "Bookshelf",
+      "volumeM3": 1.2
     }
   ],
   "customers": [
@@ -32,6 +52,21 @@
       "id": 2,
       "name": "Marc Weber",
       "email": "marc.weber@example.com"
+    },
+    {
+      "id": 3,
+      "name": "Nina Frei",
+      "email": "nina.frei@example.com"
+    },
+    {
+      "id": 4,
+      "name": "Tobias Huber",
+      "email": "tobias.huber@example.com"
+    },
+    {
+      "id": 5,
+      "name": "Aylin Demir",
+      "email": "aylin.demir@example.com"
     }
   ],
   "companies": [
@@ -41,7 +76,10 @@
       "regions": [
         "BS",
         "BL",
-        "ZH"
+        "ZH",
+        "BE",
+        "LU",
+        "ZG"
       ],
       "contactEmail": "dispatch@keller-umzuege.example"
     },
@@ -50,7 +88,8 @@
       "name": "Rhein Transport AG",
       "regions": [
         "BS",
-        "BL"
+        "BL",
+        "AG"
       ],
       "contactEmail": "office@rhein-transport.example"
     },
@@ -59,12 +98,281 @@
       "name": "Zügelprofi Basel",
       "regions": [
         "BS",
-        "BL"
+        "BL",
+        "ZG",
+        "SG",
+        "TG",
+        "BE"
       ],
       "contactEmail": "info@zuegelprofi-basel.example"
     }
   ],
   "moving_requests": [
+    {
+      "id": 1019,
+      "customerId": 1,
+      "status": "assigned",
+      "fromAddress": {
+        "postalCode": "4051",
+        "city": "Basel",
+        "floor": 2,
+        "hasLift": false
+      },
+      "toAddress": {
+        "postalCode": "4057",
+        "city": "Basel",
+        "floor": 1,
+        "hasLift": false
+      },
+      "distanceKm": 4,
+      "movingDate": "2026-10-31",
+      "items": [
+        {
+          "furnitureTypeId": 1,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 2,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 3,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 4,
+          "quantity": 12
+        },
+        {
+          "furnitureTypeId": 5,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 6,
+          "quantity": 2
+        }
+      ],
+      "volumeM3": 8.8,
+      "priceMin": 900,
+      "priceMax": 1150,
+      "currency": "CHF"
+    },
+    {
+      "id": 1021,
+      "customerId": 3,
+      "status": "assigned",
+      "fromAddress": {
+        "postalCode": "3011",
+        "city": "Bern",
+        "floor": 4,
+        "hasLift": true
+      },
+      "toAddress": {
+        "postalCode": "3600",
+        "city": "Thun",
+        "floor": 2,
+        "hasLift": false
+      },
+      "distanceKm": 30,
+      "movingDate": "2026-11-28",
+      "items": [
+        {
+          "furnitureTypeId": 1,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 2,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 3,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 4,
+          "quantity": 25
+        },
+        {
+          "furnitureTypeId": 5,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 6,
+          "quantity": 4
+        },
+        {
+          "furnitureTypeId": 8,
+          "quantity": 2
+        }
+      ],
+      "volumeM3": 17.15,
+      "priceMin": 1350,
+      "priceMax": 1800,
+      "currency": "CHF"
+    },
+    {
+      "id": 1029,
+      "customerId": 4,
+      "status": "offers_received",
+      "fromAddress": {
+        "postalCode": "6003",
+        "city": "Luzern",
+        "floor": 3,
+        "hasLift": false
+      },
+      "toAddress": {
+        "postalCode": "6300",
+        "city": "Zug",
+        "floor": 0,
+        "hasLift": false
+      },
+      "distanceKm": 25,
+      "movingDate": "2027-02-27",
+      "items": [
+        {
+          "furnitureTypeId": 1,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 2,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 3,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 4,
+          "quantity": 30
+        },
+        {
+          "furnitureTypeId": 5,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 6,
+          "quantity": 6
+        },
+        {
+          "furnitureTypeId": 7,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 8,
+          "quantity": 3
+        }
+      ],
+      "volumeM3": 20.9,
+      "priceMin": 1600,
+      "priceMax": 2100,
+      "currency": "CHF"
+    },
+    {
+      "id": 1033,
+      "customerId": 5,
+      "status": "open",
+      "fromAddress": {
+        "postalCode": "8400",
+        "city": "Winterthur",
+        "floor": 1,
+        "hasLift": false
+      },
+      "toAddress": {
+        "postalCode": "8004",
+        "city": "Zürich",
+        "floor": 5,
+        "hasLift": true
+      },
+      "distanceKm": 28,
+      "movingDate": "2027-03-27",
+      "items": [
+        {
+          "furnitureTypeId": 1,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 2,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 3,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 4,
+          "quantity": 15
+        },
+        {
+          "furnitureTypeId": 5,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 6,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 8,
+          "quantity": 1
+        }
+      ],
+      "volumeM3": 10.45,
+      "priceMin": 950,
+      "priceMax": 1250,
+      "currency": "CHF"
+    },
+    {
+      "id": 1036,
+      "customerId": 3,
+      "status": "open",
+      "fromAddress": {
+        "postalCode": "3600",
+        "city": "Thun",
+        "floor": 2,
+        "hasLift": false
+      },
+      "toAddress": {
+        "postalCode": "1700",
+        "city": "Fribourg",
+        "floor": 3,
+        "hasLift": true
+      },
+      "distanceKm": 70,
+      "movingDate": "2027-04-17",
+      "items": [
+        {
+          "furnitureTypeId": 1,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 2,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 3,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 4,
+          "quantity": 18
+        },
+        {
+          "furnitureTypeId": 5,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 6,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 7,
+          "quantity": 1
+        }
+      ],
+      "volumeM3": 12.5,
+      "priceMin": 1200,
+      "priceMax": 1600,
+      "currency": "CHF"
+    },
     {
       "id": 1038,
       "customerId": 2,
@@ -144,6 +452,104 @@
       "currency": "CHF"
     },
     {
+      "id": 1044,
+      "customerId": 5,
+      "status": "offers_received",
+      "fromAddress": {
+        "postalCode": "9000",
+        "city": "St. Gallen",
+        "floor": 2,
+        "hasLift": true
+      },
+      "toAddress": {
+        "postalCode": "8500",
+        "city": "Frauenfeld",
+        "floor": 1,
+        "hasLift": false
+      },
+      "distanceKm": 45,
+      "movingDate": "2027-05-08",
+      "items": [
+        {
+          "furnitureTypeId": 2,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 3,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 4,
+          "quantity": 10
+        },
+        {
+          "furnitureTypeId": 5,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 6,
+          "quantity": 2
+        },
+        {
+          "furnitureTypeId": 8,
+          "quantity": 1
+        }
+      ],
+      "volumeM3": 7.7,
+      "priceMin": 850,
+      "priceMax": 1100,
+      "currency": "CHF"
+    },
+    {
+      "id": 1046,
+      "customerId": 4,
+      "status": "assigned",
+      "fromAddress": {
+        "postalCode": "6300",
+        "city": "Zug",
+        "floor": 0,
+        "hasLift": false
+      },
+      "toAddress": {
+        "postalCode": "8810",
+        "city": "Horgen",
+        "floor": 3,
+        "hasLift": true
+      },
+      "distanceKm": 20,
+      "movingDate": "2027-03-06",
+      "items": [
+        {
+          "furnitureTypeId": 1,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 2,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 3,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 4,
+          "quantity": 20
+        },
+        {
+          "furnitureTypeId": 5,
+          "quantity": 1
+        },
+        {
+          "furnitureTypeId": 6,
+          "quantity": 4
+        }
+      ],
+      "volumeM3": 10.5,
+      "priceMin": 900,
+      "priceMax": 1150,
+      "currency": "CHF"
+    },
+    {
       "id": 1047,
       "customerId": 2,
       "status": "open",
@@ -178,6 +584,96 @@
     }
   ],
   "offers": [
+    {
+      "id": 201,
+      "movingRequestId": 1019,
+      "companyId": 8,
+      "price": 1010,
+      "currency": "CHF",
+      "message": "Two movers, small van. Arrival 08:30.",
+      "status": "accepted"
+    },
+    {
+      "id": 202,
+      "movingRequestId": 1019,
+      "companyId": 9,
+      "price": 1100,
+      "currency": "CHF",
+      "message": "Including packing material.",
+      "status": "declined"
+    },
+    {
+      "id": 203,
+      "movingRequestId": 1021,
+      "companyId": 7,
+      "price": 1580,
+      "currency": "CHF",
+      "message": "Team of 3, lift reserved in Bern.",
+      "status": "accepted"
+    },
+    {
+      "id": 204,
+      "movingRequestId": 1021,
+      "companyId": 9,
+      "price": 1760,
+      "currency": "CHF",
+      "message": null,
+      "status": "declined"
+    },
+    {
+      "id": 205,
+      "movingRequestId": 1029,
+      "companyId": 7,
+      "price": 1780,
+      "currency": "CHF",
+      "message": "Team of 4, 7.5 t truck. Washing machine connected on site.",
+      "status": "pending"
+    },
+    {
+      "id": 206,
+      "movingRequestId": 1029,
+      "companyId": 8,
+      "price": 1900,
+      "currency": "CHF",
+      "message": "Free boxes delivered one week before.",
+      "status": "pending"
+    },
+    {
+      "id": 207,
+      "movingRequestId": 1029,
+      "companyId": 9,
+      "price": 2020,
+      "currency": "CHF",
+      "message": "Includes disassembly and assembly of all wardrobes.",
+      "status": "pending"
+    },
+    {
+      "id": 208,
+      "movingRequestId": 1044,
+      "companyId": 9,
+      "price": 990,
+      "currency": "CHF",
+      "message": "We can also take old furniture to the recycling centre.",
+      "status": "pending"
+    },
+    {
+      "id": 209,
+      "movingRequestId": 1046,
+      "companyId": 9,
+      "price": 1000,
+      "currency": "CHF",
+      "message": "Team of 3, arrival 07:30.",
+      "status": "accepted"
+    },
+    {
+      "id": 210,
+      "movingRequestId": 1046,
+      "companyId": 7,
+      "price": 1080,
+      "currency": "CHF",
+      "message": null,
+      "status": "declined"
+    },
     {
       "id": 305,
       "movingRequestId": 1038,
@@ -245,6 +741,24 @@
       "password": "zuegelprofi-demo-2026",
       "role": "company",
       "companyId": 9
+    },
+    {
+      "username": "nina",
+      "password": "nina-demo-2026",
+      "role": "customer",
+      "customerId": 3
+    },
+    {
+      "username": "tobias",
+      "password": "tobias-demo-2026",
+      "role": "customer",
+      "customerId": 4
+    },
+    {
+      "username": "aylin",
+      "password": "aylin-demo-2026",
+      "role": "customer",
+      "customerId": 5
     }
   ]
 }

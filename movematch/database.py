@@ -116,20 +116,20 @@ def _enable_foreign_keys(connection, _record):
         cursor.close()
 
 
-def create_database(path: Path, hash_password) -> Engine:
-    """Opens the database file; on the first start the tables are created and filled from seed.json."""
+def create_database(path: Path, hash_password, seed: Path = SEED) -> Engine:
+    """Opens the database file; on the first start the tables are created and filled from the seed file."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         if session.exec(select(FurnitureType)).first() is None:
-            load_seed(session, hash_password)
+            load_seed(session, hash_password, seed)
     return engine
 
 
-def load_seed(session: Session, hash_password) -> None:
-    seed = json.loads(SEED.read_text(encoding="utf-8"))
+def load_seed(session: Session, hash_password, seed_file: Path = SEED) -> None:
+    seed = json.loads(Path(seed_file).read_text(encoding="utf-8"))
     for f in seed["furniture_types"]:
         session.add(FurnitureType(id=f["id"], name=f["name"], volume_m3=f["volumeM3"]))
     for c in seed["customers"]:

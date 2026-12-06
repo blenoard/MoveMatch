@@ -16,7 +16,7 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from .database import create_database
+from .database import SEED, create_database
 from .models import (Error, FurnitureType, LoginInput, LoginResult, MovingRequest, MovingRequestInput, Offer,
                      OfferInput, PriceEstimate, Token)
 from .security import SESSION_LIFETIME, AccountService, Principal, password_hash
@@ -49,13 +49,15 @@ bearer = OAuth2PasswordBearer(tokenUrl="/auth/token", auto_error=False,
                               description="Sign in with a demo account (see README).")
 
 
-def create_app(database_file: Path, today: Callable[[], date] = date.today, secure_cookies: bool = False) -> FastAPI:
+def create_app(database_file: Path, today: Callable[[], date] = date.today, secure_cookies: bool = False,
+               seed_file: Path | None = None) -> FastAPI:
     app = FastAPI(title="MoveMatch API", version="1.0.0",
                   description="Milestone 4: login with roles, access checks, relational SQLite database. "
                               "Click **Authorize** and sign in with a demo account from the README "
                               "(for example `lena` / `lena-demo-2026` or `keller` / `keller-demo-2026`).")
     # Setup: one database engine; the services receive it (dependency injection by constructor).
-    engine = create_database(database_file, password_hash.hash)
+    # seed_file: the tests use their own small, fixed data set (tests/fixtures/seed.json).
+    engine = create_database(database_file, password_hash.hash, seed_file or SEED)
     app.state.service = MoveMatchService(engine, today)
     app.state.accounts = AccountService(engine)
 
