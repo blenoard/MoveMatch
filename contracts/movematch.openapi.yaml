@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MoveMatch API
-  version: 0.2.0
+  version: 1.0.0
   description: |
     API contract for MoveMatch, a marketplace where customers publish moving requests and moving companies
     send offers within a price range.
@@ -10,28 +10,165 @@ info:
     `planned` = only described here; `implemented` = available in the FastAPI backend;
     `tested` = implemented and covered by automated tests (`tests/`).
 
-    **Known limitations (Milestone 3):**
-    - There is no login yet. The acting company is named by the temporary header `X-Company-Id` and the
-      acting customer by `X-Customer-Id`; real authentication and access checks follow in the security lesson.
-    - The list of moving requests has no filters yet; the browser interface filters the list itself.
+    **Authentication (Milestone 4).** Public without login: the furniture catalogue and the price estimate.
+    Everything else needs a session. The browser signs in with `POST /auth/login` and receives an HttpOnly
+    session cookie plus a CSRF token, which it repeats in the `X-CSRF-Token` header of every changing request.
+    API clients (Swagger UI "Authorize", curl) use `POST /auth/token` and send `Authorization: Bearer <token>`.
+    The acting customer or company always comes from the session, never from the request.
 
-    Errors always have the body `{"code": ..., "message": ...}`. `422` = invalid input or a violated
-    business rule on the input, `409` = valid input but the current state does not allow it, `404` = not found.
+    **Roles and permissions** (assigned on the server, table `account`):
+    `customer` may create, change and delete **its own** moving requests and accept offers on them;
+    `company` may read the marketplace, submit offers and withdraw **its own** offers.
+    A customer sees only its own requests and the offers on them; a company sees the marketplace, the requests
+    it made an offer on and only its own offers.
+
+    Errors always have the body `{"code": ..., "message": ...}`. `401` = not signed in or session expired,
+    `403` = signed in but not allowed (role, ownership, CSRF), `404` = not found, `409` = valid input but the
+    current state does not allow it, `422` = invalid input or a violated business rule on the input.
 servers:
   - url: http://127.0.0.1:8000
     description: Local development server (python -m uvicorn main:app)
+security:
+  - bearerToken: []
+  - sessionCookie: []
 tags:
+  - name: Authentication
   - name: Furniture types
   - name: Moving requests
   - name: Offers
 
 paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: Sign in (browser)
+      description: |
+        Checks the password against the stored Argon2 hash. On success the response sets the HttpOnly session
+        cookie `movematch_session` (SameSite=Lax, valid 8 hours) and returns the user and the CSRF token.
+        A wrong username and a wrong password give the same answer.
+      x-implementation-status: tested
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LoginInput"}
+            examples:
+              lena:
+                value: {username: lena, password: lena-demo-2026}
+      responses:
+        "200":
+          description: Signed in. The session cookie is set in the `Set-Cookie` header.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LoginResult"}
+              examples:
+                lena:
+                  value:
+                    user: {username: lena, role: customer, displayName: Lena Meier, customerId: 1, companyId: null}
+                    csrfToken: 3q2nV0uJ8bN1pQ6c-example-csrf-token
+        "401":
+          description: Username or password is wrong.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              examples:
+                wrongLogin: {$ref: "#/components/examples/ErrorWrongLogin"}
+        "422":
+          description: Username or password missing.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+
+  /auth/token:
+    post:
+      tags: [Authentication]
+      operationId: createToken
+      summary: Sign in (Swagger UI, curl)
+      description: "OAuth2 password flow. Returns the session token to be sent as `Authorization: Bearer <token>`."
+      x-implementation-status: tested
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Token"}
+        "401":
+          description: Username or password is wrong.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              examples:
+                wrongLogin: {$ref: "#/components/examples/ErrorWrongLogin"}
+        "422":
+          description: Username or password missing.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      operationId: readCurrentUser
+      summary: Read the signed-in user
+      description: Lets the interface restore the session (and its CSRF token) after a page reload.
+      x-implementation-status: tested
+      responses:
+        "200":
+          description: The signed-in user.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LoginResult"}
+        "401":
+          description: Not signed in or the session has expired.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              examples:
+                unauthenticated: {$ref: "#/components/examples/ErrorUnauthenticated"}
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Sign out
+      description: Deletes the session on the server (the token stops working) and removes the cookie.
+      x-implementation-status: tested
+      responses:
+        "204":
+          description: Signed out.
+        "401":
+          description: Not signed in.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "403":
+          description: Cookie request without the correct `X-CSRF-Token` header.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              examples:
+                csrf: {$ref: "#/components/examples/ErrorCsrf"}
+
   /furniture-types:
     get:
       tags: [Furniture types]
       operationId: listFurnitureTypes
-      summary: List the furniture catalogue
+      summary: List the furniture catalogue (public)
       x-implementation-status: tested
+      security: []
       responses:
         "200":
           description: All furniture types with their volume.
@@ -48,15 +185,54 @@ paths:
                     - {id: 3, name: Wardrobe, volumeM3: 2.0}
                     - {id: 4, name: Moving box, volumeM3: 0.15}
 
+  /price-estimates:
+    post:
+      tags: [Moving requests]
+      operationId: estimatePrice
+      summary: Calculate the price range without saving (public)
+      description: |
+        The review step of Workflow A: the same checks (rules 1 and 2) and the same calculation (rule 3) as
+        publishing a request, but nothing is saved and no login is needed.
+      x-implementation-status: tested
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MovingRequestInput"}
+      responses:
+        "200":
+          description: Volume and price range.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PriceEstimate"}
+              examples:
+                lenaMove:
+                  value: {volumeM3: 10.5, priceMin: 1200, priceMax: 1600, currency: CHF}
+        "422":
+          description: Invalid input, for example a moving date in the past (rule 1).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              examples:
+                datePast: {$ref: "#/components/examples/ErrorDateInPast"}
+
   /moving-requests:
     get:
       tags: [Moving requests]
       operationId: listMovingRequests
-      summary: List moving requests
+      summary: List moving requests (own requests or marketplace)
       description: |
-        Implemented: returns all requests. Planned: the filters of the marketplace (date range, canton)
-        and showing only requests that are `open` or `offers_received`.
+        A customer receives its own requests. A company receives the marketplace: all requests that are
+        `open` or `offers_received`. The filters are optional and can be combined.
       x-implementation-status: tested
+      parameters:
+        - {name: dateFrom, in: query, required: false, schema: {type: string, format: date}, example: "2027-03-01",
+           description: Earliest moving date}
+        - {name: dateTo, in: query, required: false, schema: {type: string, format: date}, example: "2027-03-31",
+           description: Latest moving date}
+        - {name: place, in: query, required: false, schema: {type: string, maxLength: 50}, example: Zürich,
+           description: Start of a postal code, or part of a city name, of the from or to address}
       responses:
         "200":
           description: The moving requests.
@@ -65,18 +241,23 @@ paths:
               schema:
                 type: array
                 items: {$ref: "#/components/schemas/MovingRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "422":
+          description: Invalid filter value (for example a date not in ISO format).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
     post:
       tags: [Moving requests]
       operationId: createMovingRequest
       summary: Publish a moving request (Workflow A)
       description: |
-        Checks, in this order: the customer exists (422), the moving date does not lie in the past (rule 1, 422),
+        Only for the role `customer`; the request belongs to the signed-in customer.
+        Then checks, in this order: the moving date does not lie in the past (rule 1, 422),
         every furniture type exists and appears once (422) and at least one item has a quantity of 1 or more
         (rule 2, 422). The backend then calculates volume and price range (rule 3) and saves the request with
         the status `open`.
       x-implementation-status: tested
-      parameters:
-        - $ref: "#/components/parameters/CustomerId"
       requestBody:
         required: true
         content:
@@ -88,7 +269,7 @@ paths:
                   fromAddress: {postalCode: "4057", city: Basel, floor: 3, hasLift: false}
                   toAddress: {postalCode: "8004", city: Zürich, floor: 1, hasLift: true}
                   distanceKm: 90
-                  movingDate: "2026-11-14"
+                  movingDate: "2027-03-13"
                   items:
                     - {furnitureTypeId: 1, quantity: 1}
                     - {furnitureTypeId: 2, quantity: 1}
@@ -104,15 +285,16 @@ paths:
               schema: {$ref: "#/components/schemas/MovingRequest"}
               examples:
                 created: {$ref: "#/components/examples/MovingRequestOpen"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
         "422":
-          description: Invalid input, for example a moving date in the past (rule 1), or an unknown customer.
+          description: Invalid input, for example a moving date in the past (rule 1).
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
               examples:
                 datePast: {$ref: "#/components/examples/ErrorDateInPast"}
                 noItems: {$ref: "#/components/examples/ErrorNoItems"}
-                unknownCustomer: {$ref: "#/components/examples/ErrorUnknownCustomer"}
 
   /moving-requests/{moving_request_id}:
     parameters:
@@ -124,6 +306,8 @@ paths:
       description: |
         An `assigned` request is returned as `completed` once its moving date has passed (rule 10). This
         status is derived when the request is read; it is not stored.
+        Allowed for the customer of the request, and for companies while the request accepts offers or if
+        they made an offer on it.
       x-implementation-status: tested
       responses:
         "200":
@@ -133,6 +317,8 @@ paths:
               schema: {$ref: "#/components/schemas/MovingRequest"}
               examples:
                 request: {$ref: "#/components/examples/MovingRequestOpen"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
         "404":
           description: No request with this ID.
           content:
@@ -153,7 +339,7 @@ paths:
       summary: Change a moving request
       description: |
         Only while the request is `open` (rule 8). The input is checked like a new request and the volume and
-        price range are recalculated. Access control (only the own request) follows in the security lesson.
+        price range are recalculated. Only the customer of the request may change it.
       x-implementation-status: tested
       requestBody:
         required: true
@@ -166,6 +352,8 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/MovingRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
         "404":
           description: No request with this ID.
           content:
@@ -189,11 +377,13 @@ paths:
       summary: Delete a moving request
       description: |
         Really deletes the request and its pending offers; only while it is not `assigned` (rule 8).
-        Access control (only the own request) follows in the security lesson.
+        Only the customer of the request may delete it.
       x-implementation-status: tested
       responses:
         "204":
           description: Deleted.
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
         "404":
           description: No request with this ID.
           content:
@@ -216,23 +406,33 @@ paths:
     get:
       tags: [Offers]
       operationId: listOffers
-      summary: List the offers of a request
-      description: Lets the customer compare offers. A request without offers gives an empty list.
+      summary: List offers (to compare them, or "My offers")
+      description: |
+        A customer receives the offers on its own requests, a company only its own offers (competitors'
+        prices stay private). With `movingRequestId` only the offers of this request; the request must be
+        visible to the user (403 otherwise).
       x-implementation-status: tested
       parameters:
         - name: movingRequestId
           in: query
-          required: true
+          required: false
           schema: {type: integer, minimum: 1}
           example: 1042
       responses:
         "200":
-          description: The offers of this request.
+          description: The offers.
           content:
             application/json:
               schema:
                 type: array
                 items: {$ref: "#/components/schemas/Offer"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404":
+          description: No request with this ID.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
         "422":
           description: Missing or invalid query parameter.
           content:
@@ -243,13 +443,12 @@ paths:
       operationId: createOffer
       summary: Submit an offer (Workflow B, step 4)
       description: |
-        Checks, in this order: the request exists (404), the company exists (422), the request still accepts
+        Only for the role `company`; the offer belongs to the signed-in company.
+        Then checks, in this order: the request exists (404), the request still accepts
         offers (rule 6, 409), the company has no offer on this request yet (rule 5, 409) and the price lies
         within the range of the request (rule 4, 422). On success the offer is `pending`; an `open` request
         becomes `offers_received`.
       x-implementation-status: tested
-      parameters:
-        - $ref: "#/components/parameters/CompanyId"
       requestBody:
         required: true
         content:
@@ -257,7 +456,7 @@ paths:
             schema: {$ref: "#/components/schemas/OfferInput"}
             examples:
               keller:
-                summary: Umzüge Keller offers CHF 1,450 (company 7)
+                summary: Umzüge Keller offers CHF 1,450 (signed in as keller, company 7)
                 value:
                   movingRequestId: 1042
                   price: 1450
@@ -272,6 +471,8 @@ paths:
               schema: {$ref: "#/components/schemas/Offer"}
               examples:
                 created: {$ref: "#/components/examples/OfferPending"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
         "404":
           description: The request does not exist.
           content:
@@ -288,13 +489,12 @@ paths:
                 notAcceptingOffers: {$ref: "#/components/examples/ErrorNotAcceptingOffers"}
                 alreadyOffered: {$ref: "#/components/examples/ErrorAlreadyOffered"}
         "422":
-          description: Invalid input, unknown company or a price outside the range.
+          description: Invalid input or a price outside the range.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
               examples:
                 priceOutOfRange: {$ref: "#/components/examples/ErrorPriceOutOfRange"}
-                unknownCompany: {$ref: "#/components/examples/ErrorUnknownCompany"}
 
   /offers/{offer_id}:
     parameters:
@@ -303,6 +503,7 @@ paths:
       tags: [Offers]
       operationId: readOffer
       summary: Read one offer
+      description: Allowed for the company that made the offer and for the customer of the request.
       x-implementation-status: tested
       responses:
         "200":
@@ -312,6 +513,8 @@ paths:
               schema: {$ref: "#/components/schemas/Offer"}
               examples:
                 offer: {$ref: "#/components/examples/OfferPending"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
         "404":
           description: No offer with this ID.
           content:
@@ -333,11 +536,19 @@ paths:
       description: |
         Really deletes the offer (rule 9). Only a `pending` offer can be withdrawn; an accepted offer is binding.
         If it was the last pending offer, the request returns to `open`. Offers cannot be edited:
-        withdraw and submit a new one. Access control (only the own offer) follows in the security lesson.
+        withdraw and submit a new one. Only the company that made the offer may withdraw it.
       x-implementation-status: tested
       responses:
         "204":
           description: The offer was deleted.
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403":
+          description: Not the own offer, or not a company.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              examples:
+                notOwn: {$ref: "#/components/examples/ErrorNotOwnOffer"}
         "404":
           description: No offer with this ID.
           content:
@@ -370,8 +581,8 @@ paths:
       summary: Accept an offer (Workflow A, step 5)
       description: |
         Explicit action endpoint. In one step the offer becomes `accepted`, all other offers of the request
-        become `declined` and the request becomes `assigned` (rule 7). Access control (only the customer of
-        the request) follows in the security lesson.
+        become `declined` and the request becomes `assigned` (rule 7), in one database transaction.
+        Only the customer of the request may accept.
       x-implementation-status: tested
       responses:
         "200":
@@ -389,6 +600,14 @@ paths:
                     currency: CHF
                     message: "Team of 3, arrival 08:00."
                     status: accepted
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403":
+          description: Not the customer of the request, or not a customer.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              examples:
+                notOwner: {$ref: "#/components/examples/ErrorNotOwnerAccept"}
         "404":
           description: The offer does not exist (for example it was withdrawn in the meantime).
           content:
@@ -410,6 +629,42 @@ paths:
               schema: {$ref: "#/components/schemas/Error"}
 
 components:
+  securitySchemes:
+    bearerToken:
+      type: oauth2
+      description: "Session token from `POST /auth/token`, sent as `Authorization: Bearer <token>`."
+      flows:
+        password:
+          tokenUrl: /auth/token
+          scopes: {}
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: movematch_session
+      description: |
+        HttpOnly cookie set by `POST /auth/login`. Changing requests (POST, PUT, DELETE) that use the cookie
+        must also send the CSRF token from the login in the header `X-CSRF-Token`.
+
+  responses:
+    Unauthenticated:
+      description: Not signed in, or the session has expired.
+      headers:
+        WWW-Authenticate: {schema: {type: string}, example: Bearer}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          examples:
+            unauthenticated: {$ref: "#/components/examples/ErrorUnauthenticated"}
+    Forbidden:
+      description: Signed in, but the role, the ownership or the CSRF check does not allow this.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          examples:
+            role: {$ref: "#/components/examples/ErrorWrongRole"}
+            owner: {$ref: "#/components/examples/ErrorNotOwnRequest"}
+            csrf: {$ref: "#/components/examples/ErrorCsrf"}
+
   parameters:
     MovingRequestId:
       name: moving_request_id
@@ -423,20 +678,6 @@ components:
       required: true
       schema: {type: integer, minimum: 1}
       example: 311
-    CompanyId:
-      name: X-Company-Id
-      in: header
-      required: true
-      description: Temporary stand-in for the login (security lesson). The ID of the acting company.
-      schema: {type: integer, minimum: 1}
-      example: 7
-    CustomerId:
-      name: X-Customer-Id
-      in: header
-      required: true
-      description: Temporary stand-in for the login (security lesson). The ID of the acting customer.
-      schema: {type: integer, minimum: 1}
-      example: 1
 
   headers:
     Location:
@@ -505,7 +746,7 @@ components:
         currency: {type: string, const: CHF}
     OfferInput:
       type: object
-      description: "What the company sends. The company comes from the `X-Company-Id` header (later: the login)."
+      description: "What the company sends. The company comes from the session (login), not from the body."
       required: [movingRequestId, price]
       additionalProperties: false
       properties:
@@ -523,13 +764,52 @@ components:
         currency: {type: string, const: CHF}
         message: {type: [string, "null"]}
         status: {type: string, enum: [pending, accepted, declined]}
+    PriceEstimate:
+      type: object
+      required: [volumeM3, priceMin, priceMax, currency]
+      properties:
+        volumeM3: {type: number}
+        priceMin: {type: integer, minimum: 1}
+        priceMax: {type: integer, minimum: 1}
+        currency: {type: string, const: CHF}
+    LoginInput:
+      type: object
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username: {type: string, minLength: 1, maxLength: 100}
+        password: {type: string, minLength: 1, maxLength: 200}
+    User:
+      type: object
+      description: The signed-in user. The role is assigned on the server.
+      required: [username, role, displayName, customerId, companyId]
+      properties:
+        username: {type: string}
+        role: {type: string, enum: [customer, company]}
+        displayName: {type: string}
+        customerId: {type: [integer, "null"], minimum: 1}
+        companyId: {type: [integer, "null"], minimum: 1}
+    LoginResult:
+      type: object
+      required: [user, csrfToken]
+      properties:
+        user: {$ref: "#/components/schemas/User"}
+        csrfToken: {type: string, description: "Send as X-CSRF-Token with changing requests that use the cookie."}
+    Token:
+      type: object
+      required: [access_token, token_type]
+      properties:
+        access_token: {type: string}
+        token_type: {type: string, const: bearer}
     Error:
       type: object
       required: [code, message]
       properties:
         code:
           type: string
-          description: "`invalid_input` (422), `not_found` (404), `conflict` (409) or `method_not_allowed` (405)."
+          description: |
+            `unauthenticated` (401), `forbidden` or `csrf_failed` (403), `not_found` (404),
+            `method_not_allowed` (405), `conflict` (409) or `invalid_input` (422).
         message: {type: string}
 
   examples:
@@ -542,7 +822,7 @@ components:
         fromAddress: {postalCode: "4057", city: Basel, floor: 3, hasLift: false}
         toAddress: {postalCode: "8004", city: Zürich, floor: 1, hasLift: true}
         distanceKm: 90
-        movingDate: "2026-11-14"
+        movingDate: "2027-03-13"
         items:
           - {furnitureTypeId: 1, quantity: 1}
           - {furnitureTypeId: 2, quantity: 1}
@@ -569,12 +849,8 @@ components:
       value: {code: invalid_input, message: "movingDate: must not lie in the past."}
     ErrorNoItems:
       value: {code: invalid_input, message: "items: at least one item with a quantity of 1 or more is required."}
-    ErrorUnknownCustomer:
-      value: {code: invalid_input, message: "X-Customer-Id: unknown customer."}
     ErrorPriceOutOfRange:
       value: {code: invalid_input, message: "price: must be between 1200 and 1600 CHF."}
-    ErrorUnknownCompany:
-      value: {code: invalid_input, message: "X-Company-Id: unknown company."}
     ErrorNotAcceptingOffers:
       value: {code: conflict, message: Offers are only possible while the request is open or has offers.}
     ErrorAlreadyOffered:
@@ -589,3 +865,17 @@ components:
       value: {code: conflict, message: An accepted offer is binding and cannot be withdrawn.}
     ErrorOnlyPendingWithdrawn:
       value: {code: conflict, message: Only a pending offer can be withdrawn.}
+    ErrorUnauthenticated:
+      value: {code: unauthenticated, message: Please sign in.}
+    ErrorWrongLogin:
+      value: {code: unauthenticated, message: Username or password is wrong.}
+    ErrorWrongRole:
+      value: {code: forbidden, message: Your role (company) may not do this.}
+    ErrorNotOwnRequest:
+      value: {code: forbidden, message: You can only manage your own moving requests.}
+    ErrorNotOwnOffer:
+      value: {code: forbidden, message: You can only withdraw your own offers.}
+    ErrorNotOwnerAccept:
+      value: {code: forbidden, message: Only the customer of the request can accept an offer.}
+    ErrorCsrf:
+      value: {code: csrf_failed, message: Missing or wrong X-CSRF-Token header.}
