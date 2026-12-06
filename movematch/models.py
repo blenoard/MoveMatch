@@ -55,6 +55,14 @@ class MovingRequest(BaseModel):
     currency: Literal["CHF"]
 
 
+class PriceEstimate(BaseModel):
+    """The price range for a move, calculated without saving anything (review step of Workflow A)."""
+    volumeM3: float
+    priceMin: PositiveInt
+    priceMax: PositiveInt
+    currency: Literal["CHF"]
+
+
 class OfferInput(InputModel):
     movingRequestId: PositiveInt
     price: PositiveInt  # whole CHF
@@ -69,6 +77,31 @@ class Offer(BaseModel):
     currency: Literal["CHF"]
     message: str | None = None
     status: Literal["pending", "accepted", "declined"]
+
+
+class LoginInput(InputModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class User(BaseModel):
+    """The signed-in user. The role is assigned on the server and never sent by the browser."""
+    username: str
+    role: Literal["customer", "company"]
+    displayName: str
+    customerId: PositiveInt | None
+    companyId: PositiveInt | None
+
+
+class LoginResult(BaseModel):
+    user: User
+    csrfToken: str  # must be sent as X-CSRF-Token with every changing request that uses the session cookie
+
+
+class Token(BaseModel):
+    """OAuth2 password flow for the Swagger UI and curl: send it as "Authorization: Bearer <access_token>"."""
+    access_token: str
+    token_type: Literal["bearer"]
 
 
 class Error(BaseModel):

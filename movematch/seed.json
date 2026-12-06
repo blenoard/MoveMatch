@@ -1,4 +1,5 @@
 {
+  "_note": "Fictional demo data. The demo passwords are hashed (pwdlib/Argon2) when the database is created; only the hashes are stored in movematch.db.",
   "furniture_types": [
     {
       "id": 1,
@@ -81,7 +82,7 @@
         "hasLift": true
       },
       "distanceKm": 100,
-      "movingDate": "2026-11-07",
+      "movingDate": "2027-03-06",
       "items": [
         {
           "furnitureTypeId": 1,
@@ -118,7 +119,7 @@
         "hasLift": true
       },
       "distanceKm": 90,
-      "movingDate": "2026-11-14",
+      "movingDate": "2027-03-13",
       "items": [
         {
           "furnitureTypeId": 1,
@@ -159,7 +160,7 @@
         "hasLift": true
       },
       "distanceKm": 15,
-      "movingDate": "2026-11-21",
+      "movingDate": "2027-03-20",
       "items": [
         {
           "furnitureTypeId": 1,
@@ -214,5 +215,36 @@
       "status": "pending"
     }
   ],
-  "next_offer_id": 311
+  "accounts": [
+    {
+      "username": "lena",
+      "password": "lena-demo-2026",
+      "role": "customer",
+      "customerId": 1
+    },
+    {
+      "username": "marc",
+      "password": "marc-demo-2026",
+      "role": "customer",
+      "customerId": 2
+    },
+    {
+      "username": "keller",
+      "password": "keller-demo-2026",
+      "role": "company",
+      "companyId": 7
+    },
+    {
+      "username": "rhein",
+      "password": "rhein-demo-2026",
+      "role": "company",
+      "companyId": 8
+    },
+    {
+      "username": "zuegelprofi",
+      "password": "zuegelprofi-demo-2026",
+      "role": "company",
+      "companyId": 9
+    }
+  ]
 }
