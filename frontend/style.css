@@ -5,7 +5,17 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
          padding: 12px 20px; background: #14324a; color: #fff; }
 header h1 { margin: 0; font-size: 1.3rem; }
 .user { font-size: 0.9rem; }
-.user select { margin-left: 6px; }
+.user { display: flex; gap: 10px; align-items: center; }
+.user button { background: #fff; color: #14324a; border-color: #fff; padding: 5px 12px; }
+nav:empty { display: none; }
+.intro { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: start; }
+.steps { padding-left: 20px; }
+.steps li { margin-bottom: 6px; }
+.login label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 0.9rem; }
+.login input { width: 100%; }
+.demo { font-size: 0.85rem; }
+.demo code { background: #eef2f5; padding: 1px 5px; border-radius: 4px; }
+.review { border-left: 4px solid #e0b100; }
 nav { display: flex; gap: 8px; padding: 10px 20px; background: #fff; border-bottom: 1px solid #d8dee5; }
 main { max-width: 960px; margin: 0 auto; padding: 20px; }
 h2 { margin-top: 0; }
@@ -41,4 +51,5 @@ th { background: #e9eef3; font-size: 0.85rem; }
 #notice .ok { background: #d5f0dc; border: 1px solid #7fc391; }
 #notice .error, .field-error { background: #fbe0e0; border: 1px solid #d98b8b; }
 .field-error { margin: 8px 0; padding: 8px 12px; border-radius: 6px; }
+@media (max-width: 760px) { .intro { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { table { font-size: 0.85rem; } th, td { padding: 6px; } }

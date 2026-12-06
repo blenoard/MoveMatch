@@ -9,20 +9,8 @@
 <body>
   <header>
     <h1>MoveMatch</h1>
-    <label class="user">Acting as
-      <!-- Temporary stand-in for the login: the choice is sent as X-Customer-Id or X-Company-Id. -->
-      <select id="user">
-        <optgroup label="Customers">
-          <option value="customer:1">Lena Meier</option>
-          <option value="customer:2">Marc Weber</option>
-        </optgroup>
-        <optgroup label="Moving companies">
-          <option value="company:7">Umzüge Keller GmbH</option>
-          <option value="company:8">Rhein Transport AG</option>
-          <option value="company:9">Zügelprofi Basel</option>
-        </optgroup>
-      </select>
-    </label>
+    <!-- Filled by app.js: "Signed in as ..." and the sign-out button, or nothing for visitors. -->
+    <div id="account" class="user"></div>
   </header>
   <nav id="nav"></nav>
   <div id="notice" role="status" aria-live="polite"></div>

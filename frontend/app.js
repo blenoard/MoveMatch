@@ -1,18 +1,22 @@
 // MoveMatch interface. The browser calls the API directly (fetch) and builds the HTML here.
-// The backend stays the authority for all business rules: this file only shows what the API answers.
+// The backend stays the authority for all business rules and access checks: this file only shows what the API
+// answers. Buttons that a role may not use are hidden for convenience, but the server enforces the rules.
 "use strict";
 
 const view = document.getElementById("view");
 const nav = document.getElementById("nav");
 const notice = document.getElementById("notice");
-const userSelect = document.getElementById("user");
+const account = document.getElementById("account");
 
-// Demo users from movematch/seed.json. They replace the login until the security lesson.
+// Company names of the seed data (movematch/seed.json), used to label offers.
 const COMPANIES = { 7: "Umzüge Keller GmbH", 8: "Rhein Transport AG", 9: "Zügelprofi Basel" };
 const STATUS_TEXT = { open: "open", offers_received: "offers received", assigned: "assigned", completed: "completed",
                       pending: "pending", accepted: "accepted", declined: "declined" };
 
-let user = { role: "customer", id: 1 };
+// The signed-in user ({ username, role, displayName, customerId, companyId }) or null for a visitor.
+// The session itself is an HttpOnly cookie that JavaScript cannot read; only the CSRF token is kept here.
+let user = null;
+let csrfToken = null;
 let page = "home";
 let furnitureTypes = [];
 
@@ -20,10 +24,17 @@ let furnitureTypes = [];
 // Every call returns { ok, status, data }. Error bodies always have the shape { code, message }.
 async function api(method, path, body) {
   const headers = { "Content-Type": "application/json" };
-  headers[user.role === "customer" ? "X-Customer-Id" : "X-Company-Id"] = String(user.id);
+  if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;  // proves the request comes from this page
   try {
-    const response = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const response = await fetch(path, { method, headers, credentials: "same-origin",
+                                         body: body ? JSON.stringify(body) : undefined });
     const data = response.status === 204 ? null : await response.json();
+    // 401 on a protected call: the session has expired or was ended elsewhere -> back to the start page.
+    if (response.status === 401 && user && !path.startsWith("/auth/")) {
+      user = null; csrfToken = null;
+      showNotice("error", "Your session has ended. Please sign in again.");
+      go("home");
+    }
     return { ok: response.ok, status: response.status, data };
   } catch (error) {
     return { ok: false, status: 0, data: { code: "network", message: "The server cannot be reached." } };
@@ -37,8 +48,15 @@ function escapeHtml(value) {
 function showNotice(kind, text) {
   notice.innerHTML = text ? `<p class="${kind}">${escapeHtml(text)}</p>` : "";
 }
+// Turns an API error into a sentence for the user (field names of the API are made readable).
+const FIELD_NAMES = { movingDate: "Moving date", price: "Price", items: "Furniture", distanceKm: "Distance",
+                      "body.fromAddress.postalCode": "Postal code (from)", "body.toAddress.postalCode": "Postal code (to)" };
 function errorText(result) {
-  return `${result.data.message} (HTTP ${result.status})`;
+  let message = result.data.message;
+  for (const [field, label] of Object.entries(FIELD_NAMES)) {
+    if (message.startsWith(field + ":")) message = label + ":" + message.slice(field.length + 1);
+  }
+  return result.status ? `${message} (HTTP ${result.status})` : message;
 }
 function formatDate(iso) {
   const [year, month, day] = iso.split("-");
@@ -51,8 +69,8 @@ function route(request) {
 function statusBadge(status) {
   return `<span class="status ${status}">${STATUS_TEXT[status] || status}</span>`;
 }
-function priceRange(request) {
-  return `<span class="range">CHF ${request.priceMin} – ${request.priceMax}</span>`;
+function priceRange(r) {
+  return `<span class="range">CHF ${r.priceMin} – ${r.priceMax}</span>`;
 }
 function furnitureName(id) {
   const found = furnitureTypes.find((f) => f.id === id);
@@ -62,12 +80,27 @@ function requestSummary(request) {
   const items = request.items.filter((i) => i.quantity > 0)
     .map((i) => `${i.quantity} × ${escapeHtml(furnitureName(i.furnitureTypeId))}`).join(", ");
   const floor = (a) => `floor ${a.floor}, ${a.hasLift ? "lift" : "no lift"}`;
-  return `<p><strong>${route(request)}</strong> ${statusBadge(request.status)}</p>
+  return `<p><strong>${route(request)}</strong> ${request.status ? statusBadge(request.status) : ""}</p>
     <p class="muted">Moving date ${formatDate(request.movingDate)} · ${request.distanceKm} km ·
-      ${request.volumeM3} m³ · from ${floor(request.fromAddress)} · to ${floor(request.toAddress)}</p>
+      ${request.volumeM3 ?? "?"} m³ · from ${floor(request.fromAddress)} · to ${floor(request.toAddress)}</p>
     <p class="muted">${items}</p>
-    <p>Price range ${priceRange(request)}</p>`;
+    ${request.priceMin ? `<p>Price range ${priceRange(request)}</p>` : ""}`;
 }
+
+// ----- sign in and sign out ---------------------------------------------------------------------------
+function renderAccount() {
+  account.innerHTML = user
+    ? `<span>Signed in as <strong>${escapeHtml(user.displayName)}</strong> (${user.role})</span>
+       <button type="button" id="logout">Sign out</button>`
+    : "";
+}
+account.addEventListener("click", async (event) => {
+  if (event.target.id !== "logout") return;
+  await api("POST", "/auth/logout");
+  user = null; csrfToken = null;
+  showNotice("ok", "You are signed out.");
+  go("home");
+});
 
 // ----- navigation -----------------------------------------------------------------------------------
 const PAGES = {
@@ -75,26 +108,22 @@ const PAGES = {
   company: [["home", "Marketplace"], ["offers", "My offers"]],
 };
 function renderNav() {
-  nav.innerHTML = PAGES[user.role].map(([key, label]) =>
-    `<button class="${page === key ? "current" : "secondary"}" data-page="${key}">${label}</button>`).join("");
+  nav.innerHTML = user ? PAGES[user.role].map(([key, label]) =>
+    `<button class="${page === key ? "current" : "secondary"}" data-page="${key}">${label}</button>`).join("") : "";
 }
 nav.addEventListener("click", (event) => {
   if (event.target.dataset.page) { showNotice(); go(event.target.dataset.page); }
 });
-userSelect.addEventListener("change", () => {
-  const [role, id] = userSelect.value.split(":");
-  user = { role, id: Number(id) };
-  showNotice();
-  go("home");
-});
 
 async function go(nextPage, argument) {
   page = nextPage;
+  renderAccount();
   renderNav();
   if (!furnitureTypes.length) {
-    const result = await api("GET", "/furniture-types");
+    const result = await api("GET", "/furniture-types");  // public
     if (result.ok) furnitureTypes = result.data;
   }
+  if (!user) return renderStartPage();
   if (user.role === "customer") {
     if (page === "new") return renderRequestForm(null);
     if (page === "edit") return renderRequestForm(argument);
@@ -106,17 +135,58 @@ async function go(nextPage, argument) {
   return renderMarketplace();
 }
 
+// ----- visitor: start page with login ---------------------------------------------------------------------
+function renderStartPage() {
+  view.innerHTML = `<div class="intro">
+    <div class="card">
+      <h2>One request, comparable offers</h2>
+      <p>Describe your move once. MoveMatch calculates a fair price range and moving companies with free capacity
+         send offers within that range. You compare them and book the one that fits.</p>
+      <ol class="steps">
+        <li><strong>Customers</strong> enter addresses, date and furniture and see the price range before publishing.</li>
+        <li><strong>Moving companies</strong> filter the marketplace by date and place and submit one offer.</li>
+        <li>The customer accepts one offer; the move is booked and the other offers are declined.</li>
+      </ol>
+      <p class="muted">Customers mostly use a phone, dispatchers a desktop: the pages work on both.</p>
+    </div>
+    <form id="login-form" class="card login">
+      <h2>Sign in</h2>
+      <label>Username <input name="username" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <div id="login-error"></div>
+      <button type="submit">Sign in</button>
+      <p class="demo muted">Fictional demo accounts: customers <code>lena</code>, <code>marc</code>;
+        companies <code>keller</code>, <code>rhein</code>, <code>zuegelprofi</code>.
+        The passwords are listed in the README.</p>
+    </form>
+  </div>`;
+  view.onclick = null;
+  document.getElementById("login-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const result = await api("POST", "/auth/login",
+                             { username: form.get("username").trim(), password: form.get("password") });
+    if (!result.ok) {
+      document.getElementById("login-error").innerHTML = `<p class="field-error">${escapeHtml(errorText(result))}</p>`;
+      return;
+    }
+    user = result.data.user;
+    csrfToken = result.data.csrfToken;
+    showNotice("ok", `Welcome, ${user.displayName}.`);
+    go("home");
+  };
+}
+
 // ----- customer: my requests ------------------------------------------------------------------------
 async function renderMyRequests() {
-  const result = await api("GET", "/moving-requests");
+  const result = await api("GET", "/moving-requests");  // the API returns only the requests of this customer
   if (!result.ok) return showNotice("error", errorText(result));
-  const mine = result.data.filter((r) => r.customerId === user.id);
-  view.innerHTML = `<h2>My requests</h2>` + (mine.length ? mine.map((r) => `
+  view.innerHTML = `<h2>My requests</h2>` + (result.data.length ? result.data.map((r) => `
     <div class="card">
       <h3>${escapeHtml(r.reference)}</h3>
       ${requestSummary(r)}
       <div class="actions"><button data-open="${r.id}">Open and compare offers</button></div>
-    </div>`).join("") : `<p class="muted">You have no moving requests yet.</p>`);
+    </div>`).join("") : `<p class="muted">You have no moving requests yet. Use "New request" to describe your move.</p>`);
   view.onclick = (event) => {
     if (event.target.dataset.open) go("detail", Number(event.target.dataset.open));
   };
@@ -152,42 +222,71 @@ function renderRequestForm(existing) {
           <span class="muted">${f.volumeM3} m³ each</span></div>`).join("")}
       </fieldset>
       <div id="form-error"></div>
-      <div class="actions">
-        <button type="submit">${existing ? "Save changes" : "Calculate price range and publish"}</button>
+      <div id="review"></div>
+      <div class="actions" id="form-actions">
+        <button type="submit">${existing ? "Calculate new price range" : "Calculate price range"}</button>
         <button type="button" class="secondary" id="cancel">Cancel</button>
       </div>
     </form>`;
-  view.onclick = (event) => {
-    const { step, type } = event.target.dataset;
-    if (step) {
-      const output = document.getElementById(`quantity-${type}`);
-      output.textContent = Math.max(0, Number(output.textContent) + Number(step));
-    }
-    if (event.target.id === "cancel") existing ? go("detail", existing.id) : go("home");
-  };
-  document.getElementById("request-form").onsubmit = async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.target);
+  const formElement = document.getElementById("request-form");
+  const readBody = () => {
+    const form = new FormData(formElement);
     const address = (prefix) => ({
       postalCode: form.get(prefix + "PostalCode").trim(), city: form.get(prefix + "City").trim(),
       floor: Number(form.get(prefix + "Floor")), hasLift: form.get(prefix + "HasLift") === "on",
     });
-    const body = {
+    return {
       fromAddress: address("from"), toAddress: address("to"),
       distanceKm: Number(form.get("distanceKm")), movingDate: form.get("movingDate"),
       items: furnitureTypes.map((f) => ({ furnitureTypeId: f.id,
         quantity: Number(document.getElementById(`quantity-${f.id}`).textContent) })),
     };
-    // The input stays in the form if the API rejects it; the message of the API is shown below the form.
-    const result = existing ? await api("PUT", `/moving-requests/${existing.id}`, body)
-                            : await api("POST", "/moving-requests", body);
+  };
+  const clearReview = () => { document.getElementById("review").innerHTML = ""; };
+  // Any change after the review makes the shown price range outdated.
+  formElement.oninput = clearReview;
+  view.onclick = async (event) => {
+    const { step, type } = event.target.dataset;
+    if (step) {
+      const output = document.getElementById(`quantity-${type}`);
+      output.textContent = Math.max(0, Number(output.textContent) + Number(step));
+      clearReview();
+    }
+    if (event.target.id === "cancel") existing ? go("detail", existing.id) : go("home");
+    if (event.target.id === "publish") {
+      // Step 4 of Workflow A: only now is the request saved.
+      const body = readBody();
+      const result = existing ? await api("PUT", `/moving-requests/${existing.id}`, body)
+                              : await api("POST", "/moving-requests", body);
+      if (!result.ok) {
+        clearReview();
+        document.getElementById("form-error").innerHTML = `<p class="field-error">${escapeHtml(errorText(result))}</p>`;
+        return;
+      }
+      showNotice("ok", existing ? `Request ${result.data.reference} was changed. Price range: CHF ${result.data.priceMin} – ${result.data.priceMax}.`
+        : `Request ${result.data.reference} is published. Price range: CHF ${result.data.priceMin} – ${result.data.priceMax}.`);
+      go("detail", result.data.id);
+    }
+  };
+  // Steps 2 and 3 of Workflow A: the API checks the input and calculates the range; nothing is saved yet.
+  formElement.onsubmit = async (event) => {
+    event.preventDefault();
+    document.getElementById("form-error").innerHTML = "";
+    const body = readBody();
+    const result = await api("POST", "/price-estimates", body);
     if (!result.ok) {
+      // The input stays in the form; the message of the API is shown below the form.
+      clearReview();
       document.getElementById("form-error").innerHTML = `<p class="field-error">${escapeHtml(errorText(result))}</p>`;
       return;
     }
-    showNotice("ok", existing ? `Request ${result.data.reference} was changed. New price range: CHF ${result.data.priceMin} – ${result.data.priceMax}.`
-      : `Request ${result.data.reference} is published. Price range: CHF ${result.data.priceMin} – ${result.data.priceMax}.`);
-    go("detail", result.data.id);
+    document.getElementById("review").innerHTML = `<div class="card review">
+      <h3>Review before ${existing ? "saving" : "publishing"}</h3>
+      ${requestSummary({ ...body, ...result.data })}
+      <p class="muted">Companies can offer prices within this range. Nothing is saved yet.</p>
+      <div class="actions"><button type="button" id="publish">${existing ? "Save changes" : "Publish request"}</button></div>
+    </div>`;
+    document.getElementById("publish").focus();
   };
 }
 
@@ -243,19 +342,17 @@ async function renderCustomerDetail(requestId) {
 }
 
 // ----- company: marketplace (Workflow B, steps 1 to 3) --------------------------------------------------
-async function renderMarketplace(filters = { from: "", to: "", place: "" }) {
-  const result = await api("GET", "/moving-requests");
+async function renderMarketplace(filters = { dateFrom: "", dateTo: "", place: "" }) {
+  // The filters are applied by the API (query parameters); empty values are left out.
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value.trim()));
+  const result = await api("GET", `/moving-requests${query.toString() ? "?" + query : ""}`);
   if (!result.ok) return showNotice("error", errorText(result));
-  const place = filters.place.trim().toLowerCase();
-  // The API has no filters yet, so the list is filtered here in the browser.
-  const rows = result.data.filter((r) => ["open", "offers_received"].includes(r.status))
-    .filter((r) => (!filters.from || r.movingDate >= filters.from) && (!filters.to || r.movingDate <= filters.to))
-    .filter((r) => !place || [r.fromAddress, r.toAddress].some((a) => (a.postalCode + " " + a.city).toLowerCase().includes(place)));
+  const rows = result.data;
   view.innerHTML = `<h2>Marketplace</h2>
     <form id="filters" class="row">
-      <label>Date from <input type="date" name="from" value="${filters.from}"></label>
-      <label>Date to <input type="date" name="to" value="${filters.to}"></label>
-      <label>City or postal code <input name="place" value="${escapeHtml(filters.place)}"></label>
+      <label>Date from <input type="date" name="dateFrom" value="${escapeHtml(filters.dateFrom)}"></label>
+      <label>Date to <input type="date" name="dateTo" value="${escapeHtml(filters.dateTo)}"></label>
+      <label>City or postal code <input name="place" maxlength="50" value="${escapeHtml(filters.place)}"></label>
       <button type="submit" class="secondary">Filter</button>
     </form>
     ${rows.length ? `<table><thead><tr><th>Reference</th><th>Date</th><th>Route</th><th>Volume</th><th>Price range</th><th>Status</th><th></th></tr></thead>
@@ -266,7 +363,7 @@ async function renderMarketplace(filters = { from: "", to: "", place: "" }) {
   document.getElementById("filters").onsubmit = (event) => {
     event.preventDefault();
     const form = new FormData(event.target);
-    renderMarketplace({ from: form.get("from"), to: form.get("to"), place: form.get("place") });
+    renderMarketplace({ dateFrom: form.get("dateFrom"), dateTo: form.get("dateTo"), place: form.get("place") });
   };
   view.onclick = (event) => {
     if (event.target.dataset.open) go("detail", Number(event.target.dataset.open));
@@ -279,13 +376,14 @@ async function renderCompanyDetail(requestId) {
     api("GET", `/moving-requests/${requestId}`), api("GET", `/offers?movingRequestId=${requestId}`)]);
   if (!request.ok) { showNotice("error", errorText(request)); return go("home"); }
   const r = request.data;
-  const own = (offers.ok ? offers.data : []).find((o) => o.companyId === user.id);
+  const own = (offers.ok ? offers.data : [])[0];  // the API returns only the offer of this company
+  const acceptsOffers = r.status === "open" || r.status === "offers_received";
   view.innerHTML = `<h2>Request ${escapeHtml(r.reference)}</h2>
     <div class="card">${requestSummary(r)}</div>
     ${own ? `<div class="card"><h3>Your offer: CHF ${own.price} ${statusBadge(own.status)}</h3>
         <p class="muted">${escapeHtml(own.message || "No message")}</p>
         <p class="muted">Offers cannot be edited. Withdraw a pending offer under "My offers" to submit a new one.</p></div>`
-      : `<form id="offer-form" class="card" novalidate>
+      : acceptsOffers ? `<form id="offer-form" class="card" novalidate>
         <h3>Submit an offer</h3>
         <div class="field"><label for="price">Price in CHF (allowed: ${r.priceMin} to ${r.priceMax})</label>
           <input id="price" name="price" type="number" step="1" required></div>
@@ -294,7 +392,7 @@ async function renderCompanyDetail(requestId) {
           <textarea id="message" name="message" maxlength="500"></textarea></div>
         <div class="actions"><button type="submit">Submit offer</button>
           <button type="button" class="secondary" id="back">Back to the marketplace</button></div>
-      </form>`}`;
+      </form>` : `<p class="muted">This request no longer accepts offers.</p>`}`;
   view.onclick = (event) => { if (event.target.id === "back") go("home"); };
   const form = document.getElementById("offer-form");
   if (!form) return;
@@ -316,13 +414,12 @@ async function renderCompanyDetail(requestId) {
 
 // ----- company: my offers (Workflow B, step 6) -----------------------------------------------------------
 async function renderMyOffers() {
-  const requests = await api("GET", "/moving-requests");
-  if (!requests.ok) return showNotice("error", errorText(requests));
-  // There is no "offers of a company" operation in the contract: the offers are collected per request.
-  const perRequest = await Promise.all(requests.data.map((r) => api("GET", `/offers?movingRequestId=${r.id}`)));
-  const rows = [];
-  requests.data.forEach((r, index) => (perRequest[index].ok ? perRequest[index].data : [])
-    .filter((o) => o.companyId === user.id).forEach((o) => rows.push({ request: r, offer: o })));
+  const offers = await api("GET", "/offers");  // the API returns only the offers of this company
+  if (!offers.ok) return showNotice("error", errorText(offers));
+  const requestIds = [...new Set(offers.data.map((o) => o.movingRequestId))];
+  const requests = await Promise.all(requestIds.map((id) => api("GET", `/moving-requests/${id}`)));
+  const byId = Object.fromEntries(requests.filter((r) => r.ok).map((r) => [r.data.id, r.data]));
+  const rows = offers.data.filter((o) => byId[o.movingRequestId]).map((o) => ({ request: byId[o.movingRequestId], offer: o }));
   view.innerHTML = `<h2>My offers</h2>` + (rows.length ? `<table><thead><tr><th>Request</th><th>Date</th><th>Route</th>
       <th>Our price</th><th>Offer</th><th>Request</th><th></th></tr></thead><tbody>
       ${rows.map(({ request: r, offer: o }) => `<tr><td>${escapeHtml(r.reference)}</td><td>${formatDate(r.movingDate)}</td>
@@ -343,4 +440,9 @@ async function renderMyOffers() {
   };
 }
 
-go("home");
+// ----- start: restore an existing session (page reload), otherwise show the start page ----------------------
+(async () => {
+  const me = await api("GET", "/auth/me");
+  if (me.ok) { user = me.data.user; csrfToken = me.data.csrfToken; }
+  go("home");
+})();
