@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from movematch.api import create_app
-from conftest import TODAY, login
+from conftest import TODAY, login, make_app
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CREATE_REQUEST = json.loads((DATA / "create-moving-request.json").read_text(encoding="utf-8"))
@@ -231,9 +230,9 @@ def test_accepted_request_no_longer_accepts_changes(client, lena, rhein, keller)
 # ----- completed is derived from the date (rule 10) ------------------------------------------------------
 def test_assigned_request_is_completed_after_its_moving_date(database_file):
     # Request 1038 of Marc is assigned and moves on 6 March 2027.
-    with TestClient(create_app(database_file, today=lambda: date(2027, 3, 6))) as on_the_day:
+    with TestClient(make_app(database_file, date(2027, 3, 6))) as on_the_day:
         assert on_the_day.get("/moving-requests/1038", headers=login(on_the_day, "marc")).json()["status"] == "assigned"
-    with TestClient(create_app(database_file, today=lambda: date(2027, 3, 7))) as day_after:
+    with TestClient(make_app(database_file, date(2027, 3, 7))) as day_after:
         marc = login(day_after, "marc")
         assert day_after.get("/moving-requests/1038", headers=marc).json()["status"] == "completed"
         assert day_after.delete("/moving-requests/1038", headers=marc).status_code == 409  # still not deletable
@@ -241,9 +240,9 @@ def test_assigned_request_is_completed_after_its_moving_date(database_file):
 
 # ----- persistence and the interface ----------------------------------------------------------------------
 def test_created_request_survives_a_restart(database_file):
-    with TestClient(create_app(database_file, today=lambda: TODAY)) as first:
+    with TestClient(make_app(database_file)) as first:
         created = first.post("/moving-requests", json=CREATE_REQUEST, headers=login(first, "lena"))
-    with TestClient(create_app(database_file, today=lambda: TODAY)) as restarted:
+    with TestClient(make_app(database_file)) as restarted:
         assert restarted.get(created.headers["Location"], headers=login(restarted, "lena")).json() == created.json()
 
 

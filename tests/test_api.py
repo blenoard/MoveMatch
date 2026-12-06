@@ -9,8 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from movematch.api import create_app
-from conftest import TODAY, login
+from conftest import TODAY, login, make_app
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CREATE_OFFER = json.loads((DATA / "create-offer.json").read_text(encoding="utf-8"))
@@ -182,9 +181,9 @@ def test_withdraw_missing_offer_returns_404(client, keller):
 
 # ----- persistence and error format --------------------------------------------------------------------------------------
 def test_saved_offer_survives_a_restart(database_file):
-    with TestClient(create_app(database_file, today=lambda: TODAY)) as first:
+    with TestClient(make_app(database_file)) as first:
         created = first.post("/offers", json=CREATE_OFFER, headers=login(first, "keller"))
-    with TestClient(create_app(database_file, today=lambda: TODAY)) as restarted:  # same file = a restart
+    with TestClient(make_app(database_file)) as restarted:  # same file = a restart
         keller = login(restarted, "keller")
         assert restarted.get(created.headers["Location"], headers=keller).json() == SAVED_OFFER
 

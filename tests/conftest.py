@@ -1,13 +1,15 @@
 """Shared setup for the automated checks.
 
-Every test gets a fresh SQLite database in a temporary folder, filled from movematch/seed.json (never your
-own movematch.db), and the app runs with a fixed date, so that the results do not depend on the day.
+Every test gets a fresh SQLite database in a temporary folder (never your own movematch.db), filled from the
+small, fixed test data set tests/fixtures/seed.json, and the app runs with a fixed date, so that the results
+do not depend on the day. The demo data in movematch/seed.json is larger and can change without breaking tests.
 
-Seed: request 1038 of Marc `assigned` (offer 305 of Keller accepted, 306 of Rhein declined),
+Test data: request 1038 of Marc `assigned` (offer 305 of Keller accepted, 306 of Rhein declined),
 request 1042 of Lena `offers_received` (offers 309 of Rhein and 310 of Zügelprofi pending),
 request 1047 of Marc `open` (no offers). The next new request gets ID 1048, the next offer 311.
 """
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,6 +25,12 @@ from movematch.api import create_app
 security.password_hash = api.password_hash = PasswordHash((Argon2Hasher(time_cost=1, memory_cost=1024),))
 
 TODAY = date(2027, 2, 15)
+TEST_SEED = Path(__file__).resolve().parent / "fixtures" / "seed.json"
+
+
+def make_app(database_file, today=TODAY):
+    """The application on a test database with the fixed test data and a fixed date."""
+    return create_app(database_file, today=lambda: today, seed_file=TEST_SEED)
 
 # Fictional demo accounts from movematch/seed.json: username -> password.
 PASSWORDS = {"lena": "lena-demo-2026", "marc": "marc-demo-2026", "keller": "keller-demo-2026",
@@ -36,7 +44,7 @@ def database_file(tmp_path):
 
 @pytest.fixture
 def client(database_file):
-    with TestClient(create_app(database_file, today=lambda: TODAY)) as api:
+    with TestClient(make_app(database_file)) as api:
         yield api
 
 
