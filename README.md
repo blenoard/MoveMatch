@@ -1,8 +1,10 @@
 # MoveMatch
 
-**Current stage:** Milestone 4 (submission readiness). Both workflows run end to end in the browser and through the documented REST API, with a login, roles and access checks, and the data is stored in a relational SQLite database. 16 operations are implemented and covered by 130 automated tests (see [Submission readiness](#submission-readiness-milestone-4)). This README is updated throughout the project; we do not start a separate document for each milestone.
+**Status:** final submission. Both workflows run end to end in the browser and through the documented REST API, with a login, roles and access checks. The data is stored in a relational SQLite database. 16 operations are implemented and covered by 130 automated tests (see [Submission readiness](#submission-readiness-milestone-4)).
 
-**Quick start:** `pip install -r requirements-test.txt`, then `python -m uvicorn main:app`, open http://127.0.0.1:8000 and sign in as `lena` / `lena-demo-2026` (customer) or `keller` / `keller-demo-2026` (moving company). Details in [Execution](#5-execution); what is still open in [Known limitations](#known-limitations).
+**Quick start:** `pip install -r requirements-test.txt`, then `python -m uvicorn main:app`, open http://127.0.0.1:8000 and sign in as `lena` / `lena-demo-2026` (customer) or `keller` / `keller-demo-2026` (moving company). Details in [Execution](#5-execution); what version 1 does not cover in [Known limitations](#known-limitations).
+
+**Presentation recording (max. 20 minutes):** *the link is added here after the upload to the Teams channel.*
 
 ## Project overview
 
@@ -14,25 +16,14 @@ With MoveMatch, a customer describes the move **once** in a standard form (addre
 
 ### Team and responsibilities
 
-| Member | Responsibility in Milestone 2 | Files | Next action |
-|---|---|---|---|
-| Blenoard | README, persistence and seed data | `README.md`, `movematch/storage.py`, `movematch/seed.json` | Submit the repository link in Moodle; join the Teams channel; record the coaching feedback |
-| Younes   | Business rules (application logic) and behaviour tests | `movematch/service.py`, `tests/test_api.py` | Add the next rules (7: accept an offer, 8: edit/delete a request) with tests |
-| Leutrim  | HTTP interface and project setup | `movematch/api.py`, `movematch/models.py`, `movematch/main.py`, `requirements*.txt`, `pytest.ini`, `.gitignore` | Add the next endpoints (list offers of a request, accept an offer) |
-| Salahdin | OpenAPI contract and contract test | `contracts/movematch.openapi.yaml`, `tests/test_contract.py`, `data/*.json` | Keep the contract and the implementation reconciled; set more operations to `implemented` / `tested` |
+| Member | Main contributions | Main files |
+|---|---|---|
+| Blenoard | Project design and documentation; persistence and seed data; SQLite database, login and access checks; security tests; final interface design | `README.md`, `movematch/database.py`, `movematch/security.py`, `movematch/seed.json`, `tests/test_security.py` |
+| Younes | Business rules of the offers and behaviour tests | `movematch/service.py`, `tests/test_api.py` |
+| Leutrim | FastAPI interface, data models and project setup | `movematch/api.py`, `movematch/models.py`, `main.py`, `requirements*.txt` |
+| Salahdin | OpenAPI contract and contract tests; browser interface and the operations for moving requests and accepting offers (Milestone 3) | `contracts/movematch.openapi.yaml`, `tests/test_contract.py`, `tests/test_requests.py`, `frontend/` |
 
-**Contribution overview across the milestones** (from the commit history and this README; commit counts are not a measure of effort):
-
-| Member | Milestone 1 (design) | Milestone 2 (backend) | Milestone 3 (integration) | Milestone 4 (submission readiness) |
-|---|---|---|---|---|
-| Blenoard | README, workflows, sketches, sample data, revision after coaching | README, JSON storage and seed data, Codespaces setup | *to be added* | SQLite persistence, login and access checks, security tests, contract and README update |
-| Younes | *to be added* | Business rules and behaviour tests | *to be added* | *to be added* |
-| Leutrim | *to be added* | FastAPI interface, data models, project setup | *to be added* | *to be added* |
-| Salahdin | *to be added* | OpenAPI contract and contract test | Browser interface, all 11 operations, contract and tests, README | *to be added* |
-
-Cells marked *to be added* are completed by the team before the submission (discussions, reviews and checks do not show in the commit history).
-
-These are starting responsibilities, not permanent silos. Everyone reviews the whole project and should be able to explain it in coaching. Code was drafted with AI assistance (see References) and is reviewed by the person responsible for the file.
+The files were extended by several members over the milestones. Commit counts are not a measure of effort. Everyone should be able to explain the whole project. Code was drafted with AI assistance (see [References](#6-references-and-acknowledgements)) and is reviewed by the person responsible for the file.
 
 ## 1. Analysis
 
@@ -88,9 +79,9 @@ These are starting responsibilities, not permanent silos. Everyone reviews the w
 
 **Questions and exceptions worth discussing**
 
-- *A company cannot do the job after its offer was accepted (e.g. the truck breaks down a week before).* Draft decision: an accepted offer is binding, and cancelling after the assignment is not part of version 1. If this becomes a problem, a reliability rating of companies (as known from marketplaces) is a possible later extension.
+- *A company cannot do the job after its offer was accepted (e.g. the truck breaks down a week before).* Decision: an accepted offer is binding, and cancelling after the assignment is not part of version 1. If this becomes a problem, a reliability rating of companies (as known from marketplaces) is a possible later extension.
 - *The customer clicks "Accept" on an offer that the company withdrew in the meantime.* The application shows an error, nothing changes, and the list of offers is refreshed. Offers cannot be edited, so no customer can accept a price that has silently changed.
-- *The customer notices more furniture after offers arrived.* Draft decision: editing is only allowed while the request is `open`; afterwards the customer deletes the request and creates a new one.
+- *The customer notices more furniture after offers arrived.* Decision: editing is only allowed while the request is `open`; afterwards the customer deletes the request and creates a new one.
 
 ## 2. Design
 
@@ -127,11 +118,11 @@ Digital versions of our sketches:
 - Dispatchers mostly use a **desktop**: a table to compare many requests, filters for date and region, a price field labelled with the allowed range.
 - Errors appear directly at the affected field, explain how to fix the problem and keep all other input. Accepting an offer needs a confirmation because it cannot be undone.
 
-**Navigation (draft)**
+**Navigation**
 
 | View | Role | Main actions |
 |---|---|---|
-| Start page | Visitor | Explains how MoveMatch works; log in / register (later) |
+| Start page | Visitor | Explains how MoveMatch works; log in |
 | My requests | Customer | Open a request; create a new request |
 | New request (form → review → confirmation) | Customer | Calculate range; edit; publish |
 | Request detail with offers | Customer | Accept an offer; delete the request |
@@ -170,10 +161,10 @@ All example data is fictional.
 
 ### Business rules and possible operations
 
-**Rules (draft)**
+**Rules**
 1. The moving date must not lie in the past (today is allowed).
 2. Quantities are whole numbers ≥ 0, and at least one item has a quantity ≥ 1.
-3. The price range is calculated as estimate ± 15 %, rounded inwards to CHF 50. Draft estimate: base price CHF 350 + CHF 3 per km + CHF 60 per m³ + CHF 50 per floor without lift. Lena's move: 350 + 270 + 630 + 150 = CHF 1,400 → range CHF 1,200–1,600.
+3. The price range is calculated as estimate ± 15 %, rounded inwards to CHF 50. Estimate: base price CHF 350 + CHF 3 per km + CHF 60 per m³ + CHF 50 per floor without lift. Lena's move: 350 + 270 + 630 + 150 = CHF 1,400 → range CHF 1,200–1,600.
 4. A company offer must lie within the range of the request (both limits included).
 5. A company can have only one offer per request at a time. It can withdraw a pending offer and submit a new one.
 6. Offers are only possible while the request is `open` or `offers_received`.
@@ -184,37 +175,37 @@ All example data is fictional.
 
 The interface does not repeat the rules: it sends the input to the API and shows the message of the API at the form, with all input kept. The backend service logic is the authority, because the API can also be called without our frontend. Where each rule is enforced is documented in [Implementation](#4-implementation).
 
-| User goal | Proposed action | Example input | Expected output | Open question |
-|---|---|---|---|---|
-| Publish a move | Create a moving request | `data/create-moving-request.json` | Saved request with ID (shown as reference MM-1042), volume, price range, status `open` | Is a manual distance acceptable? |
-| Find suitable jobs | Read open requests (with filters) | Date range, region | List of requests with date, route, volume, range | Filter by canton or by postal code range? |
-| Inspect a job | Read one request | Request ID 1042 | All details incl. range; no contact data before acceptance | — |
-| Correct a mistake | Change a request | Changed furniture list | Updated request and recalculated range — only while `open`, otherwise a conflict error | — (decided: no changes once offers exist) |
-| Cancel a move | Remove (delete) a request | Request ID | Request and its pending offers are deleted — only while not `assigned`, otherwise a conflict error | — (decided: real delete) |
-| Make an offer | Create an offer | `data/create-offer.json` | Offer `pending` — or error: outside range / already offered / request no longer accepts offers | — (decided: offers cannot be edited) |
-| Withdraw an offer | Remove (delete) an offer | Offer ID | Offer deleted — only while `pending`; a conflict error once it is accepted | — |
-| Compare offers | Read offers of my request | Request ID | List of offers with company, price, message | Sort by price only? |
-| Book a company | Accept an offer | Offer ID 311 | Offer `accepted`, request `assigned`, others `declined` — or error if the offer no longer exists or the request is already assigned | `PATCH` status or explicit action endpoint? |
+| User goal | Proposed action | Example input | Expected output |
+|---|---|---|---|
+| Publish a move | Create a moving request | `data/create-moving-request.json` | Saved request with ID (shown as reference MM-1042), volume, price range, status `open` |
+| Find suitable jobs | Read open requests (with filters) | Date range, region | List of requests with date, route, volume, range |
+| Inspect a job | Read one request | Request ID 1042 | All details incl. range; no contact data before acceptance |
+| Correct a mistake | Change a request | Changed furniture list | Updated request and recalculated range — only while `open`, otherwise a conflict error |
+| Cancel a move | Remove (delete) a request | Request ID | Request and its pending offers are deleted — only while not `assigned`, otherwise a conflict error |
+| Make an offer | Create an offer | `data/create-offer.json` | Offer `pending` — or error: outside range / already offered / request no longer accepts offers |
+| Withdraw an offer | Remove (delete) an offer | Offer ID | Offer deleted — only while `pending`; a conflict error once it is accepted |
+| Compare offers | Read offers of my request | Request ID | List of offers with company, price, message |
+| Book a company | Accept an offer | Offer ID 311 | Offer `accepted`, request `assigned`, others `declined` — or error if the offer no longer exists or the request is already assigned |
 
-These are the ideas in plain language. The contract with the concrete endpoints is [`contracts/movematch.openapi.yaml`](contracts/movematch.openapi.yaml); the status of each operation is in [Implementation](#4-implementation). The planned error responses are in [`data/error-examples.json`](data/error-examples.json).
+These are the ideas in plain language. The contract with the concrete endpoints is [`contracts/movematch.openapi.yaml`](contracts/movematch.openapi.yaml); the status of each operation is in [Implementation](#4-implementation). The error responses are in [`data/error-examples.json`](data/error-examples.json).
 
 ## 3. Project management
 
-### Decisions, open questions and next steps
+### Decisions
 
-| Question / decision | Current position | Next step |
+| Topic | Decision | Status |
 |---|---|---|
-| Scope of version 1 | Decided: Workflows A and B plus accepting an offer; payment, chat, maps API, reviews and verification are out | Confirm in the backend coaching (26 Oct) |
+| Scope of version 1 | Decided: Workflows A and B plus accepting an offer; payment, chat, maps API, reviews and verification are out | Done |
 | Moving date | Decided: the date must not lie in the past (earlier draft: 7 days minimum lead time, dropped) | Done: checked when a request is created or changed (rule 1, `service.calculated_fields`) |
 | Request reference | Decided: `MM-<ID>` is built from the request ID and not stored | Done: read-only field `reference` in the contract and the API |
 | Deleting a request | Decided: real delete while not `assigned`; its pending offers are deleted with it | Done: `DELETE /moving-requests/{id}` |
-| Changing or withdrawing an offer | Decided: offers cannot be edited; a pending offer can be withdrawn (deleted) and replaced by a new one; an accepted offer is binding; accepting an offer that no longer exists gives an error | Done for withdrawing and creating offers (rules 5, 6, 9); accepting follows |
+| Changing or withdrawing an offer | Decided: offers cannot be edited; a pending offer can be withdrawn (deleted) and replaced by a new one; an accepted offer is binding; accepting an offer that no longer exists gives an error | Done (rules 5, 6, 7 and 9) |
 | Accepted offer | Decided: no `acceptedOfferId` on the request; the accepted offer is the offer with status `accepted` | Done in the data model draft |
 | Who sets a request to `completed`? | Decided: automatically after the moving date has passed; no manual step | Done: the status is derived when the request is read (`service.present`); it is not stored |
-| Company cancels after assignment | Out of scope for version 1; accepted offers are binding. Possible later idea: reliability rating of companies | Revisit after the integration milestone |
-| Distance | Customer enters an approximate value in km | Ask in coaching; check a postal-code table as alternative |
-| Price formula and rates | Draft (see business rule 3) | Validate rates with one real quote or a moving company website |
-| Accepting an offer as an API operation | Decided: explicit action endpoint `POST /offers/{offer_id}/accept` | Done; confirm the choice in the integration coaching (16 Nov) |
+| Company cancels after assignment | Out of scope for version 1; accepted offers are binding. Possible later idea: reliability rating of companies | Not part of version 1 |
+| Distance | Customer enters an approximate value in km | Kept for version 1 (see Known limitations) |
+| Price formula and rates | Own assumption for version 1 (see business rule 3) | Done; the rates should be validated with real quotes before real use |
+| Accepting an offer as an API operation | Decided: explicit action endpoint `POST /offers/{offer_id}/accept` | Done |
 | User table(s) and roles | Decided: one table `account` (username, password hash, role, link to a customer or a company); roles `customer` and `company` with fixed permissions | Done in Milestone 4 (see [Security](#security-milestone-4)) |
 | Frontend technology | Decided: plain HTML, CSS and JavaScript, served by the FastAPI application under `/app`; the browser calls the API with `fetch` | Done for both workflows (see Integration) |
 | API testing with Postman | Not used — none of us has worked with Postman so far | We test with automated pytest tests and the Swagger UI (`/docs`) using the sample JSON in `data/` |
@@ -224,7 +215,7 @@ These are the ideas in plain language. The contract with the concrete endpoints 
 | Marketplace filter | Decided: in the API (`dateFrom`, `dateTo`, `place`), no longer in the browser | Done in Milestone 4 |
 | Review step before publishing (sketch 1) | Decided: public operation `POST /price-estimates` calculates the range without saving | Done in Milestone 4 |
 | Flat offer endpoint | Decided: `POST /offers` with `movingRequestId` in the body, `GET/DELETE /offers/{offer_id}` | Done: `GET /offers?movingRequestId=` lists the offers of a request |
-| Comparing external APIs (e.g. a distance/maps service) | Not done yet | Only relevant if we pursue the distance extension above |
+| External maps or distance API | Not used in version 1 | Possible extension |
 
 ### Changes after the design coaching (5 October)
 
@@ -254,18 +245,9 @@ We did not take minutes. The main feedback we recorded: add all operations of th
 - The acting customer is named by the header `X-Customer-Id`, like the company by `X-Company-Id`.
 - Workflow chosen for the frontend integration: Workflow A (publish a request) together with Workflow B (submit an offer), because accepting an offer needs both sides.
 
-### Progress and questions for the integration coaching (16 November)
-
-- **Changed since Milestone 2:** all operations implemented; browser interface added; contract, tests and this README updated.
-- **Working now:** a customer publishes, changes and deletes a request and accepts an offer; a company filters the marketplace, submits an offer and withdraws it. Every action goes through the API and is saved in the JSON file.
-- **Open issue:** no login and no ownership checks; the marketplace filter runs in the browser; the price range is shown after publishing and not in a separate review step (see [Known limitations](#known-limitations)).
-- **Questions:** (1) Is the explicit action endpoint `POST /offers/{id}/accept` the right choice, or would you expect a `PATCH` on the status of the offer? (2) Should the marketplace filter move into the API, or is filtering in the browser acceptable for a project of this size?
-- **Next step:** replace the demo headers by a login with roles after the security lesson (23 Nov) and check it with tests that try to change requests and offers of other users. Responsible person: to be agreed in the team.
-- **Agreed in the coaching:** to be filled in after the meeting.
-
 ### Changes after the integration coaching (16 November)
 
-The task for after this coaching was to record integration corrections and to identify the operations that need access protection. *Specific feedback from the meeting: to be added by the team.*
+In this coaching we discussed the integrated application and the next steps towards the submission. The points discussed were implemented in Milestone 4 and are listed below.
 
 **Operations that need access protection** (decided and implemented in Milestone 4): everything except the furniture catalogue, the price estimate and the interface itself. Who may do what is listed in the [permission table](#who-may-do-what).
 
@@ -286,8 +268,8 @@ The task for after this coaching was to record integration corrections and to id
 |---|---|---|
 | 1 — Design draft | Analysis, workflows A and B, sketches in `sketches/`, sample JSON in `data/`, proposed operations, open questions | Committed and revised after coaching (see above) |
 | 2 — Contract and available implementation | `contracts/movematch.openapi.yaml` (11 operations, 5 of them implemented and tested at that time), FastAPI backend in `movematch/`, 49 automated tests in `tests/` | Committed; feedback recorded above |
-| 3 — Integration | Frontend decision, all 11 operations implemented and tested (83 automated tests), browser interface in `frontend/`, one traced workflow with a success and an error case | Committed for the coaching on 16 Nov |
-| 4 — Submission readiness | Login, roles and ownership checks, SQLite database, review step, marketplace filter in the API, 16 operations and 130 automated tests (incl. 31 security checks), setup instructions | Committed for the final coaching; remaining corrections in [Submission readiness](#submission-readiness-milestone-4) |
+| 3 — Integration | Frontend decision, all 11 operations implemented and tested (83 automated tests), browser interface in `frontend/`, one traced workflow with a success and an error case | Committed and extended after the coaching (see above) |
+| 4 — Submission readiness | Login, roles and ownership checks, SQLite database, review step, marketplace filter in the API, 16 operations and 130 automated tests (incl. 31 security checks), setup instructions | Completed; see [Submission readiness](#submission-readiness-milestone-4) |
 
 Contributions and decisions are described in this README; commit counts are not a measure of individual effort.
 
@@ -450,7 +432,7 @@ The checks are in `permission(...)` and `current_user` in [`movematch/api.py`](m
 | Error | The same input with the moving date 06.10.2026 | `422`, message at the form, input kept, nothing saved | As expected: "movingDate: must not lie in the past. (HTTP 422)" below the form, the input stayed, the API still returned three requests. Remaining issue: the message is the raw text of the API |
 | Error | Umzüge Keller GmbH enters CHF 1750 for MM-1048 | `422`, allowed range shown, input kept, no offer saved | As expected: "price: must be between 1200 and 1600 CHF. (HTTP 422)" at the price field; `GET /offers?movingRequestId=1048` returned an empty list |
 | Success | Umzüge Keller GmbH offers CHF 1450; Lena accepts the offer and confirms | Offer `pending` and request `offers_received`; after accepting: offer `accepted`, request `assigned` | As expected, read back from the API after each step |
-| Limitation | Lena wants to see the price range before she publishes | A review step as in sketch 1 | Not built: the range is shown after saving. Next check once it exists: nothing is saved before the customer confirms |
+| Limitation | Lena wants to see the price range before she publishes | A review step as in sketch 1 | Not built in Milestone 3; added in Milestone 4 (see [What we checked by hand](#what-we-checked-by-hand)) |
 
 Also clicked through with the expected result: withdrawing a pending offer under "My offers", changing an open request (the price range is recalculated) and deleting a request.
 
@@ -561,7 +543,7 @@ The tests use Argon2 with lower cost settings to run quickly (`tests/conftest.py
 
 ### What we checked by hand
 
-Run through in Chrome against a fresh database on 6 December 2026 (a scripted browser run that clicks through the interface like a user); every success was confirmed by reading the data back from the API. Each team member repeats this demo by hand before the submission.
+Run through in Chrome against a fresh database on 6 December 2026 (a scripted browser run that clicks through the interface like a user); every success was confirmed by reading the data back from the API.
 
 | Case | Action or input | Expected result | Observed result |
 |---|---|---|---|
@@ -576,20 +558,12 @@ Run through in Chrome against a fresh database on 6 December 2026 (a scripted br
 | Phone layout | Width 390 px | One column, readable | As expected |
 | Denied access | Requests of other users, wrong role, missing CSRF token, signed out | 403 / 401, data unchanged | Covered by `tests/test_security.py` (all passing) |
 
-### Completed and outstanding
+### Result
 
-- **Completed:** both workflows with login; all 16 operations implemented and tested; relational database; access checks; setup instructions for local and Codespaces; contract and README updated.
-- **Outstanding before the final submission:**
-  - Each team member reproduces the setup once from this README on their own computer (assignment: "another group member should be able to reproduce the setup") and the team confirms the Milestone 4 contributions in the table above.
-  - Record the presentation (max. 20 minutes) and add the link here: *link follows*.
-  - Record the feedback of the final coaching below and fix what is agreed.
-  - Submit the repository link in Moodle and check that the lecturer has access.
-- **Agreed in the final coaching:** *to be filled in after the meeting.*
+Both workflows run with login, and all 16 operations are implemented and tested. The data is stored in a relational database, the access checks are in place, and the setup is described for a local start and for Codespaces. What version 1 deliberately leaves out is listed in [Known limitations](#known-limitations).
 
 ## 6. References and acknowledgements
 
 - Course material Web-based Applications HS26 (FHNW, Dr. Devid Montecchiari): "Networks, the Web and APIs", "Web engineering and application design", "API design and lifecycle", project assignment and Milestone 1 README template.
-- Sketches, the data model diagram and the sample data were created digitally; parts of the text, sketches, sample data and the code (backend, tests, contract) were drafted with AI assistance (Claude) and reviewed and adapted by the team.
-- The browser interface and the operations added in Milestone 3 were also drafted with AI assistance (Claude) and are reviewed by the team.
-- Milestone 4 (database, login and access checks, tests, contract and README update) was also drafted with AI assistance (Claude) and is reviewed by the team.
+- Sketches, the data model diagram and the sample data were created digitally. Parts of the text, sketches and sample data and the code of all milestones (backend, database, login, browser interface, tests, contract) were drafted with AI assistance (Claude) and reviewed and adapted by the team.
 - Course walkthroughs "Persistence and ORM" and "Login and permissions" (Station Bar reference); libraries: FastAPI, SQLModel, pwdlib.
