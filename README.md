@@ -79,7 +79,7 @@ The table shows the main focus of each member. Everyone worked a bit on everythi
 
 **Questions and exceptions worth discussing**
 
-- *A company cannot do the job after its offer was accepted (e.g. the truck breaks down a week before).* Decision: an accepted offer is binding, and cancelling after the assignment is not part of version 1. If this becomes a problem, a reliability rating of companies (as known from marketplaces) is a possible later extension.
+- *A company cannot do the job after its offer was accepted (e.g. the truck breaks down a week before).* Decision: an accepted offer is binding, and cancelling after the assignment is not part of version 1. The company contacts the customer directly, and the customer can publish a new request (rule 11). If this becomes a problem, a reliability rating of companies (as known from marketplaces) is a possible later extension.
 - *The customer clicks "Accept" on an offer that the company withdrew in the meantime.* The application shows an error, nothing changes, and the list of offers is refreshed. Offers cannot be edited, so no customer can accept a price that has silently changed.
 - *The customer notices more furniture after offers arrived.* Decision: editing is only allowed while the request is `open`; afterwards the customer deletes the request and creates a new one.
 
@@ -176,6 +176,7 @@ All example data is fictional.
 8. A request can only be edited while it is `open`. Before the booking (`open`, `offers_received`) the customer can delete it; this really removes the request together with its pending offers. An `assigned` request is binding and cannot be deleted. A `completed` move can be removed from the customer's list; the company keeps its record of the job.
 9. An offer cannot be edited. A company can withdraw (delete) its own offer while it is `pending`; if it was the last pending offer, the request returns to `open`. An accepted offer is binding and cannot be withdrawn.
 10. An `assigned` request becomes `completed` automatically once its moving date has passed. Nobody sets this status manually in version 1.
+11. A booking is binding for both sides and cannot be cancelled in version 1. If something changes, customer and company contact each other directly and the company's own terms apply; a cancellation may cost money. MoveMatch only brings both sides together and is not a party to the moving contract. The customer is told this before booking and sees the contact of the company after booking.
 
 The interface does not repeat the rules: it sends the input to the API and shows the message of the API at the form, with all input kept. The backend service logic is the authority, because the API can also be called without our frontend. Where each rule is enforced is documented in [Implementation](#4-implementation).
 
@@ -206,7 +207,7 @@ These are the ideas in plain language. The contract with the concrete endpoints 
 | Changing or withdrawing an offer | Decided: offers cannot be edited; a pending offer can be withdrawn (deleted) and replaced by a new one; an accepted offer is binding; accepting an offer that no longer exists gives an error | Done (rules 5, 6, 7 and 9) |
 | Accepted offer | Decided: no `acceptedOfferId` on the request; the accepted offer is the offer with status `accepted` | Done in the data model draft |
 | Who sets a request to `completed`? | Decided: automatically after the moving date has passed; no manual step | Done: the status is derived when the request is read (`service.present`); it is not stored |
-| Company cancels after assignment | Out of scope for version 1; accepted offers are binding. Possible later idea: reliability rating of companies | Not part of version 1 |
+| Customer or company cancels after the booking | Accepted offers are binding; both sides settle it directly under the terms of the company (rule 11). Possible later: fixed deadlines and fees, reliability rating of companies | Information and contact: done; cancelling in the application: not part of version 1 |
 | Distance | Customer enters an approximate value in km | Kept for version 1 (see Known limitations) |
 | Price formula and rates | Own assumption for version 1 (see business rule 3) | Done; the rates should be validated with real quotes before real use |
 | Accepting an offer as an API operation | Decided: explicit action endpoint `POST /offers/{offer_id}/accept` | Done |
@@ -328,6 +329,7 @@ The services receive the database engine and the current date through their cons
 | 8 Edit only while `open`; delete before the booking; remove a completed move from the list | implemented | `service.replace_moving_request`, `service.delete_moving_request` → 409 |
 | 9 Withdraw only while pending; last pending offer → request `open` | implemented | `service.delete_offer` → 409 |
 | 10 `completed` after the moving date | implemented | `service.present` (derived when the request is read, not stored) |
+| 11 Binding booking; changes are settled directly | information in the interface | Notice before booking and company contact after booking in `frontend/app.js`; cancelling in the application is not part of version 1 |
 
 Rule 5 is also protected by a unique constraint (`offer.moving_request_id`, `offer.company_id`) in the database, and accepting an offer (rule 7) runs in one database transaction.
 
@@ -384,13 +386,13 @@ The checks are in `permission(...)` and `current_user` in [`movematch/api.py`](m
 
 ### Known limitations
 
-- **Demo accounts only:** there is no registration, password change or account recovery; the five fictional accounts are created from `movematch/seed.json`, where their demo passwords are written in plain text so that the lecturer can sign in (the database stores only hashes). For a real deployment the seed accounts would be removed.
+- **Demo accounts only:** there is no registration, password change or account recovery; the eight fictional accounts are created from `movematch/seed.json`, where their demo passwords are written in plain text so that the lecturer can sign in (the database stores only hashes). For a real deployment the seed accounts would be removed.
 - No limit on failed logins (throttling) and no account lockout; sessions are kept in the database of this one process.
 - The session cookie is only marked `Secure` with `MOVEMATCH_SECURE_COOKIES=1`, because the local start uses plain HTTP.
 - Companies are not linked to the regions they serve when browsing: the marketplace shows all open requests (the cantons are stored in `company_region`, but there is no canton filter yet).
 - The distance is entered by the customer; there is no maps API.
-- The names of the companies on the offer cards come from a list in `frontend/app.js` (seed data), because the API has no company operation.
-- An accepted offer cannot be cancelled (out of scope for version 1, see decisions).
+- The names and contacts of the companies come from a list in `frontend/app.js` (seed data), because the API has no company operation.
+- A booking cannot be cancelled in the application. Customer and company settle it directly (rule 11); fixed deadlines and fees would need a legal check first.
 - Open requests whose moving date has passed stay on the marketplace; only `assigned` requests change to `completed`.
 - No public deployment; the application is run locally or in Codespaces.
 - The start page names the demo password pattern and has one-click demo sign-in buttons, which is only acceptable because all accounts are fictional.
@@ -426,7 +428,7 @@ The checks are in `permission(...)` and `current_user` in [`movematch/api.py`](m
 |---|---|---|
 | User action | Lena fills in both addresses, 90 km, the moving date and the furniture (1 sofa, 1 bed, 2 wardrobes, 20 boxes) and clicks "Calculate price range and publish" | `renderRequestForm` in [`frontend/app.js`](frontend/app.js) |
 | Request | `POST /moving-requests` with the header `X-Customer-Id: 1` and a body shaped like [`data/create-moving-request.json`](data/create-moving-request.json) | `onsubmit` handler in `renderRequestForm` and `api()` in `frontend/app.js`; route `create_moving_request` in [`movematch/api.py`](movematch/api.py); shape `MovingRequestInput` in [`movematch/models.py`](movematch/models.py) |
-| Processing and storage | The customer must exist; the date must not lie in the past (rule 1); at least one item needs a quantity of 1 or more (rule 2); volume 10.5 m³ and estimate CHF 1,400 give the range CHF 1,200 to 1,600 (rule 3). The request is saved with the next ID and the status `open` in `movematch-data.json` | `create_moving_request`, `calculated_fields` and `price_range` in [`movematch/service.py`](movematch/service.py); `JsonStore.save` in [`movematch/storage.py`](movematch/storage.py) |
+| Processing and storage | The customer must exist; the date must not lie in the past (rule 1); at least one item needs a quantity of 1 or more (rule 2); volume 10.5 m³ and estimate CHF 1,400 give the range CHF 1,200 to 1,600 (rule 3). The request is saved with the next ID and the status `open` in `movematch-data.json` | `create_moving_request`, `calculated_fields` and `price_range` in [`movematch/service.py`](movematch/service.py); `JsonStore.save` in `movematch/storage.py` (replaced by the database in Milestone 4) |
 | Result | `201` with the saved request and a `Location` header. The interface shows "Request MM-1048 is published. Price range: CHF 1200 – 1600." and opens the request with its (still empty) list of offers | the same `onsubmit` handler, `showNotice` and `renderCustomerDetail` in `frontend/app.js` |
 
 **What we checked.** Clicked through in Chrome on 16 November 2026 against a fresh data file. Every success was confirmed by reading the data back from the API, not only by the confirmation in the interface. The same cases are covered by the automated tests.
@@ -550,7 +552,7 @@ The tests use Argon2 with lower cost settings to run quickly (`tests/conftest.py
 | Coherent workflow, users and user stories | [Analysis](#1-analysis): Workflows A and B; both run end to end in the interface |
 | Usable web interface on desktop and mobile | `frontend/` (one column on a phone, tables on a desktop); start page for visitors |
 | Documented REST API; OpenAPI corresponds to the implementation | [`contracts/movematch.openapi.yaml`](contracts/movematch.openapi.yaml) and `/docs`; checked by `tests/test_contract.py` |
-| CRUD for the core entities with business rules | Moving requests (create, read, change, delete) and offers (create, read, withdraw, accept); rules 1–10 |
+| CRUD for the core entities with business rules | Moving requests (create, read, change, delete) and offers (create, read, withdraw, accept); rules 1–11 |
 | Separation of API, service and persistence | [Responsibilities of the layers](#responsibilities-of-the-layers) |
 | Relational data model and persistent data | [Data model](#data-model-milestone-4): SQLite with SQLModel; data survives a restart (tested) |
 | Authentication and access checks with tests of permitted and denied operations | [Security](#security-milestone-4) and `tests/test_security.py` |
@@ -572,6 +574,7 @@ Run through in Chrome against a fresh database on 6 December 2026 and again afte
 | Page reload | Reload the page while signed in | Still signed in (session cookie) | As expected |
 | Accept | `lena` accepts the offer and confirms | Request `assigned`, offer `accepted` | "Offer accepted. Your move is booked with Umzüge Keller GmbH for CHF 1'450." |
 | Confirmation window | Close it with the X, the Escape key or a click beside it | Nothing is booked or deleted | As expected; both offers stayed `pending` |
+| Contact after booking | `lena` opens the booked request | Contact of the booked company, not shown before the booking | As expected: office@rhein-transport.example for MM-1042 |
 | Delete and remove | `lena` deletes MM-1048 and removes the completed MM-1019 from the list | MM-1048 deleted; MM-1019 gone for Lena, still visible for the company | As expected; `rhein` still sees MM-1019 under "My offers" |
 | Phone layout | Width 390 px | One column, readable | As expected |
 | Denied access | Requests of other users, wrong role, missing CSRF token, signed out | 403 / 401, data unchanged | Covered by `tests/test_security.py` (all passing) |

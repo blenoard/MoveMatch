@@ -55,6 +55,7 @@ textarea { width: 100%; min-height: 70px; }
 .status.assigned, .status.accepted, .status.completed { background: var(--green-soft); color: var(--green); }
 .status.declined { background: var(--red-soft); color: var(--red); }
 .muted { color: var(--muted); font-size: .9rem; }
+.contact { margin-bottom: 0; padding: 12px 14px; background: var(--bg); border-radius: 10px; font-size: .95rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
 .tag { font-size: .78rem; font-weight: 650; padding: 2px 8px; border-radius: 6px; background: var(--green-soft); color: var(--green); }

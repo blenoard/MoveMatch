@@ -10,6 +10,8 @@ const account = document.getElementById("account");
 
 // Company names of the demo data (movematch/seed.json), used to label offers.
 const COMPANIES = { 7: "Umzüge Keller GmbH", 8: "Rhein Transport AG", 9: "Zügelprofi Basel" };
+// The contact is shown to the customer only after the booking, for questions and changes (rule 11).
+const COMPANY_CONTACT = { 7: "dispatch@keller-umzuege.example", 8: "office@rhein-transport.example", 9: "info@zuegelprofi-basel.example" };
 const STATUS_TEXT = { open: "open", offers_received: "offers received", assigned: "booked", completed: "completed",
                       pending: "pending", accepted: "accepted", declined: "declined" };
 const DEMO_USERS = [["lena", "customer"], ["marc", "customer"], ["tobias", "customer"],
@@ -96,6 +98,12 @@ function furnitureName(id) {
 }
 function companyName(id) {
   return COMPANIES[id] || `Company ${id}`;
+}
+// Rule 11: after the booking, customer and company settle changes and cancellations directly with each other.
+function contactText(offer) {
+  const email = offer && COMPANY_CONTACT[offer.companyId];
+  return email ? `<p class="contact"><strong>Questions or a change of plans?</strong> Contact ${escapeHtml(companyName(offer.companyId))}
+    directly: <a href="mailto:${email}">${email}</a>. For cancellations the terms of the company apply.</p>` : "";
 }
 function itemsText(request) {
   return request.items.filter((i) => i.quantity > 0)
@@ -465,7 +473,8 @@ async function renderCustomerDetail(requestId) {
         ${REMOVE_TEXT[r.status] ? `<button class="quiet" id="remove">${canDelete ? "Delete request" : "Remove from list"}</button>` : ""}
       </div>
       ${r.status === "offers_received" ? `<p class="muted">A request can only be changed while it has no offers.</p>` : ""}
-      ${r.status === "assigned" ? `<p class="muted">This move is booked. The booking is binding, so the request cannot be changed or deleted.</p>` : ""}
+      ${r.status === "assigned" ? `<p class="muted">This booking is binding, so the request cannot be changed or deleted.</p>
+        ${contactText(list.find((o) => o.status === "accepted"))}` : ""}
     </div>
     <h3>Offers (${list.length})</h3>
     ${list.length ? list.map((o) => `<div class="card offer ${o === lowest && list.filter((x) => x.status === "pending").length > 1 ? "best" : ""}">
@@ -492,7 +501,8 @@ async function renderCustomerDetail(requestId) {
             <p class="total">${chf(offer.price)}</p>
             <p class="muted">${route(r)} · ${formatDate(r.movingDate)}</p></div>
           <p><strong>This booking is binding</strong> and cannot be undone.${others > 0
-            ? ` The other ${others === 1 ? "offer" : `${others} offers`} will be declined automatically.` : ""}</p>`,
+            ? ` The other ${others === 1 ? "offer" : `${others} offers`} will be declined automatically.` : ""}</p>
+          <p class="muted">If your plans change later, contact the company directly. Its own terms apply, and cancelling may cost money.</p>`,
         button: "Book now (binding)", kind: "primary" });
       if (!confirmed) return;
       const result = await api("POST", `/offers/${offer.id}/accept`);
