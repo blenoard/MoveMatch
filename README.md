@@ -19,11 +19,11 @@ With MoveMatch, a customer describes the move **once** in a standard form (addre
 | Member | Main contributions | Main files |
 |---|---|---|
 | Blenoard | Project design and documentation; persistence and seed data; SQLite database, login and access checks; security tests; final interface design | `README.md`, `movematch/database.py`, `movematch/security.py`, `movematch/seed.json`, `tests/test_security.py` |
-| Younes | Business rules of the offers and behaviour tests | `movematch/service.py`, `tests/test_api.py` |
-| Leutrim | FastAPI interface, data models and project setup | `movematch/api.py`, `movematch/models.py`, `main.py`, `requirements*.txt` |
+| Younes | Preparation of the presentation; business rules of the offers and behaviour tests | `movematch/service.py`, `tests/test_api.py` |
+| Leutrim | Reflection and presentation; first version of the FastAPI interface, data models and project setup | `movematch/api.py`, `movematch/models.py`, `main.py`, `requirements*.txt` |
 | Salahdin | OpenAPI contract and contract tests; browser interface and the operations for moving requests and accepting offers (Milestone 3) | `contracts/movematch.openapi.yaml`, `tests/test_contract.py`, `tests/test_requests.py`, `frontend/` |
 
-The files were extended by several members over the milestones. Commit counts are not a measure of effort. Everyone should be able to explain the whole project. Code was drafted with AI assistance (see [References](#6-references-and-acknowledgements)) and is reviewed by the person responsible for the file.
+The table shows the main focus of each member. Everyone worked a bit on everything, and many decisions were made together. Commit counts are not a measure of effort. Everyone should be able to explain the whole project. Code was drafted with AI assistance (see [References](#6-references-and-acknowledgements)) and is reviewed by the person responsible for the file.
 
 ## 1. Analysis
 
