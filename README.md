@@ -97,7 +97,11 @@ How the implemented interface looks with the demo data (screenshots in `docs/scr
 | **Comparing offers** | **Marketplace (moving company)** |
 | ![Offer comparison of MM-1029](docs/screenshots/compare-offers.png) | ![Marketplace of Umzüge Keller](docs/screenshots/marketplace.png) |
 
-On a phone the tables become one card per row: ![Marketplace on a phone](docs/screenshots/marketplace-phone.png)
+On a phone the tables become one card per row:
+
+<p align="center">
+  <img src="docs/screenshots/marketplace-phone.png" alt="Marketplace on a phone" width="320">
+</p>
 
 #### Sketches from Milestone 1
 
