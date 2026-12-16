@@ -117,20 +117,22 @@ class MoveMatchService:
         """A customer sees only their own requests. A company sees the requests of the marketplace and the
         requests it has made an offer on (also after the assignment)."""
         if actor.customer_id is not None:
-            return request.customer_id == actor.customer_id
+            return request.customer_id == actor.customer_id and not request.hidden_by_customer
         return request.status in ACCEPTS_OFFERS or self.has_offer_on(session, actor.company_id, request.id)
 
     def own_request(self, session: Session, actor: Principal, request_id: int) -> MovingRequest:
         request = self.find(session, MovingRequest, request_id)  # 404
         if request.customer_id != actor.customer_id:
             raise MoveMatchError("forbidden", "You can only manage your own moving requests.")
+        if request.hidden_by_customer:
+            raise MoveMatchError("not_found", NOT_FOUND)
         return request
 
     def can_see_offer(self, session: Session, actor: Principal, offer: Offer) -> bool:
         """A company sees only its own offers; a customer sees the offers on their own requests."""
         if actor.company_id is not None:
             return offer.company_id == actor.company_id
-        return session.get(MovingRequest, offer.moving_request_id).customer_id == actor.customer_id
+        return self.can_see_request(session, actor, session.get(MovingRequest, offer.moving_request_id))
 
     # ----- rules 1 to 3 -------------------------------------------------------------------------------------
     @staticmethod
@@ -184,7 +186,8 @@ class MoveMatchService:
             # Sorted by moving date, so the next move comes first.
             query = select(MovingRequest).order_by(MovingRequest.moving_date, MovingRequest.id)
             if actor.customer_id is not None:
-                query = query.where(MovingRequest.customer_id == actor.customer_id)
+                query = query.where(MovingRequest.customer_id == actor.customer_id,
+                                    MovingRequest.hidden_by_customer.is_(False))
             else:
                 query = query.where(MovingRequest.status.in_(ACCEPTS_OFFERS))
             if date_from:
@@ -234,12 +237,18 @@ class MoveMatchService:
             return self.present(session, request)
 
     def delete_moving_request(self, actor: Principal, request_id: int) -> None:
-        """Rule 8: really deletes the request together with its items and offers; not possible once assigned."""
+        """Rule 8: before the booking the request is really deleted together with its items and offers. A booked
+        move is binding and cannot be deleted. A completed move only disappears from the customer's list,
+        because the company keeps its record of the job."""
         with self.lock, Session(self.engine) as session:
             request = self.own_request(session, actor, request_id)  # 404, 403
-            if request.status not in ACCEPTS_OFFERS:
+            if request.status in ACCEPTS_OFFERS:
+                session.delete(request)  # items and offers follow by ON DELETE CASCADE
+            elif request.moving_date < self.today():  # completed (rule 10)
+                request.hidden_by_customer = True
+                session.add(request)
+            else:
                 raise MoveMatchError("conflict", "An assigned request cannot be deleted.")
-            session.delete(request)  # items and offers follow by ON DELETE CASCADE
             session.commit()
 
     # ----- offers ---------------------------------------------------------------------------------------------------
@@ -255,7 +264,8 @@ class MoveMatchService:
             if actor.company_id is not None:
                 query = query.where(Offer.company_id == actor.company_id)
             else:
-                query = query.join(MovingRequest).where(MovingRequest.customer_id == actor.customer_id)
+                query = query.join(MovingRequest).where(MovingRequest.customer_id == actor.customer_id,
+                                                         MovingRequest.hidden_by_customer.is_(False))
             return [self.present_offer(o) for o in session.exec(query).all()]
 
     def get_offer(self, actor: Principal, offer_id: int) -> dict:

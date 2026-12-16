@@ -83,6 +83,8 @@ class MovingRequest(SQLModel, table=True):
     price_min: int
     price_max: int
     currency: str = "CHF"
+    # A completed move that the customer removed from their list; the company keeps its record (rule 8).
+    hidden_by_customer: bool = False
 
 
 class RequestItem(SQLModel, table=True):
@@ -122,6 +124,10 @@ def create_database(path: Path, hash_password, seed: Path = SEED) -> Engine:
     path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
     SQLModel.metadata.create_all(engine)
+    with engine.begin() as connection:  # database files created before this column existed get it here
+        columns = [row[1] for row in connection.exec_driver_sql("PRAGMA table_info(moving_request)")]
+        if "hidden_by_customer" not in columns:
+            connection.exec_driver_sql("ALTER TABLE moving_request ADD COLUMN hidden_by_customer BOOLEAN NOT NULL DEFAULT 0")
     with Session(engine) as session:
         if session.exec(select(FurnitureType)).first() is None:
             load_seed(session, hash_password, seed)

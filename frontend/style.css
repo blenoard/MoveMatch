@@ -37,6 +37,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 button.primary { background: var(--orange); border-color: var(--orange); }
 button.secondary { background: #fff; color: var(--navy); }
 button.danger { background: var(--red); border-color: var(--red); }
+button.quiet { margin-left: auto; padding: 9px 8px; background: transparent; border-color: transparent; color: var(--muted); font-size: .9rem; }
+button.quiet:hover { color: var(--red); text-decoration: underline; }
 button:disabled { opacity: .5; cursor: default; }
 input, textarea, select { padding: 8px 10px; border: 1px solid #aab4c0; border-radius: 8px; background: #fff; }
 input[type="number"] { width: 110px; }
@@ -51,7 +53,7 @@ textarea { width: 100%; min-height: 70px; }
 .status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: #e3edf5; color: var(--navy); white-space: nowrap; }
 .status.offers_received, .status.pending { background: var(--orange-soft); color: #8a4510; }
 .status.assigned, .status.accepted, .status.completed { background: var(--green-soft); color: var(--green); }
-.status.declined { background: #eee; color: #666; }
+.status.declined { background: var(--red-soft); color: var(--red); }
 .muted { color: var(--muted); font-size: .9rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
@@ -120,8 +122,18 @@ td.nowrap { white-space: nowrap; }
 .login h2 { font-size: 1.3rem; }
 .login label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: .9rem; }
 .login input { width: 100%; }
+.password { position: relative; display: block; }
+.password input { padding-right: 46px; }
+.password input::-ms-reveal { display: none; }
+.password button { position: absolute; top: 0; right: 0; height: 100%; padding: 0 12px; display: grid; place-items: center;
+                   background: transparent; border: 0; color: var(--muted); }
+.password button:hover { color: var(--navy); }
+.password svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.password .slash { display: none; }
+.password button[aria-pressed="true"] .slash { display: inline; }
 .login button[type="submit"] { width: 100%; padding: 11px; }
 .demo { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .85rem; }
+.demo code { white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chips button { padding: 4px 10px; font-size: .82rem; background: #eef2f6; color: var(--navy); border-color: #d3dce5; }
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
@@ -135,9 +147,22 @@ fieldset.card legend { font-weight: 650; padding: 0 6px; }
 .stepper { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .stepper span.name { width: 150px; }
 .stepper button { width: 36px; padding: 6px 0; }
-.stepper output { width: 30px; text-align: center; font-weight: 650; }
+.stepper input { width: 62px; padding: 6px 4px; text-align: center; font-weight: 650; appearance: textfield; -moz-appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .furniture { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); column-gap: 20px; }
 .review { border-left: 5px solid var(--orange); }
+
+/* confirmation window: the page behind it is greyed out */
+dialog { width: min(460px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 16px; color: var(--ink); box-shadow: 0 20px 60px rgba(20, 50, 74, .35); }
+dialog::backdrop { background: rgba(20, 30, 42, .55); }
+dialog h3 { margin: 0; padding-right: 40px; font-size: 1.3rem; }
+dialog .close { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; padding: 0; background: transparent; border: 0;
+                color: var(--muted); font-size: 1.6rem; line-height: 1; }
+dialog .close:hover { background: #eef2f6; color: var(--ink); }
+dialog .summary { margin: 16px 0; padding: 14px 16px; background: var(--bg); border-radius: 10px; }
+dialog .summary p { margin: 2px 0; }
+dialog .total { font-size: 1.5rem; font-weight: 750; }
+dialog .confirm { width: 100%; padding: 12px; font-weight: 650; }
 
 /* messages */
 #notice { max-width: 1040px; width: 100%; margin: 14px auto 0; padding: 0 20px; }
@@ -162,7 +187,12 @@ fieldset.card legend { font-weight: 650; padding: 0 6px; }
   .stack td:last-child { justify-content: flex-end; padding-top: 8px; }
   th, td { padding: 8px; font-size: .88rem; }
   .hero-text h2 { font-size: 1.6rem; }
-  .stepper span.name { width: 120px; }
+  .furniture { grid-template-columns: 1fr; }
+  .stepper { gap: 6px; }
+  .stepper span.name { flex: 0 0 94px; width: auto; line-height: 1.2; }
+  .stepper button { flex: none; }
+  .stepper input { flex: none; width: 54px; }
+  .stepper .muted { font-size: .78rem; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .muted-light { color: rgba(255, 255, 255, .72); font-size: .8rem; }

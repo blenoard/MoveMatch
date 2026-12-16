@@ -231,11 +231,20 @@ def test_accepted_request_no_longer_accepts_changes(client, lena, rhein, keller)
 def test_assigned_request_is_completed_after_its_moving_date(database_file):
     # Request 1038 of Marc is assigned and moves on 6 March 2027.
     with TestClient(make_app(database_file, date(2027, 3, 6))) as on_the_day:
-        assert on_the_day.get("/moving-requests/1038", headers=login(on_the_day, "marc")).json()["status"] == "assigned"
+        marc = login(on_the_day, "marc")
+        assert on_the_day.get("/moving-requests/1038", headers=marc).json()["status"] == "assigned"
+        assert on_the_day.delete("/moving-requests/1038", headers=marc).status_code == 409  # booked: binding
     with TestClient(make_app(database_file, date(2027, 3, 7))) as day_after:
         marc = login(day_after, "marc")
         assert day_after.get("/moving-requests/1038", headers=marc).json()["status"] == "completed"
-        assert day_after.delete("/moving-requests/1038", headers=marc).status_code == 409  # still not deletable
+        # Rule 8: a completed move can be removed from the customer's list, the company keeps its record.
+        keller = login(day_after, "keller")
+        assert day_after.delete("/moving-requests/1038", headers=marc).status_code == 204
+        assert 1038 not in [r["id"] for r in day_after.get("/moving-requests", headers=marc).json()]
+        assert 1038 not in [o["movingRequestId"] for o in day_after.get("/offers", headers=marc).json()]
+        assert day_after.delete("/moving-requests/1038", headers=marc).status_code == 404  # already removed
+        assert day_after.get("/moving-requests/1038", headers=keller).json()["status"] == "completed"
+        assert day_after.get("/offers/305", headers=keller).json()["status"] == "accepted"
 
 
 # ----- persistence and the interface ----------------------------------------------------------------------

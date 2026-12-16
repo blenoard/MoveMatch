@@ -53,14 +53,25 @@ function showNotice(kind, text) {
   keepNotice = Boolean(text);
 }
 // Turns an API error into a sentence for the user (field names of the API are made readable).
-const FIELD_NAMES = { movingDate: "Moving date", price: "Price", items: "Furniture", distanceKm: "Distance",
-                      "body.fromAddress.postalCode": "Postal code (from)", "body.toAddress.postalCode": "Postal code (to)" };
+const FIELD_NAMES = { movingDate: "Moving date", price: "Price", items: "Furniture", distanceKm: "Distance" };
+// Missing or badly formatted input: the technical message of the validation is replaced by a plain sentence.
+const INPUT_HINTS = { "body.movingDate": "Please choose a moving date.",
+                      "body.distanceKm": "Please enter the distance in whole kilometres (at least 1).",
+                      "body.fromAddress.postalCode": "Postal code (from) must have 4 digits.",
+                      "body.toAddress.postalCode": "Postal code (to) must have 4 digits.",
+                      "body.fromAddress.city": "Please enter the city you are moving from.",
+                      "body.toAddress.city": "Please enter the city you are moving to.",
+                      "body.fromAddress.floor": "Floor (from) must be a whole number, 0 for the ground floor.",
+                      "body.toAddress.floor": "Floor (to) must be a whole number, 0 for the ground floor.",
+                      "body.price": "Please enter a price in whole CHF." };
 function errorText(result) {
+  const hint = INPUT_HINTS[result.data.message.split(":")[0]];
+  if (hint) return hint;
   let message = result.data.message;
   for (const [field, label] of Object.entries(FIELD_NAMES)) {
     if (message.startsWith(field + ":")) message = label + ":" + message.slice(field.length + 1);
   }
-  return result.status ? `${message} (HTTP ${result.status})` : message;
+  return message.replace(": must ", " must ");  // "Moving date must not lie in the past."
 }
 function formatDate(iso) {
   const [year, month, day] = iso.split("-");
@@ -124,6 +135,47 @@ function priceBar(price, request) {
 }
 function placeMarkers() {
   for (const marker of view.querySelectorAll("[data-pos]")) marker.style.left = marker.dataset.pos + "%";
+}
+
+// ----- confirmation window ----------------------------------------------------------------------------
+// For actions that cannot be undone. Resolves to true only if the user clicks the confirm button; the X,
+// the Escape key and a click on the grey area around the window close it without doing anything.
+function confirmDialog({ title, html, button, kind }) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("aria-labelledby", "dialog-title");
+    dialog.innerHTML = `<button type="button" class="close" aria-label="Close">×</button>
+      <h3 id="dialog-title">${escapeHtml(title)}</h3>${html}
+      <button type="button" class="confirm ${kind}">${escapeHtml(button)}</button>`;
+    dialog.onclick = (event) => {
+      const box = dialog.getBoundingClientRect();
+      const outside = event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
+                                                  event.clientY < box.top || event.clientY > box.bottom);
+      if (event.target.classList.contains("confirm")) dialog.close("yes");
+      else if (outside || event.target.classList.contains("close")) dialog.close();
+    };
+    dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === "yes"); };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+// What a customer can do with a request depends on its status (rule 8; the API enforces it):
+// before the booking it is deleted, a booked move is binding, a completed move is removed from the list.
+const REMOVE_TEXT = { open: "Delete", offers_received: "Delete", completed: "Remove from list" };
+async function removeRequest(request, offerCount) {
+  const completed = request.status === "completed";
+  const confirmed = await confirmDialog({
+    title: completed ? `Remove ${request.reference} from your list?` : `Delete ${request.reference}?`,
+    html: `<div class="summary"><p class="route">${route(request)}</p><p class="muted">${formatDate(request.movingDate)}</p></div>
+      <p>${completed ? "This move is completed. It disappears from your list; the moving company keeps its record."
+        : offerCount ? `${offerCount === 1 ? "The offer" : `All ${offerCount} offers`} on this request will be deleted too. This cannot be undone.`
+        : "The request is removed from the marketplace. This cannot be undone."}</p>`,
+    button: completed ? "Remove from list" : "Delete request", kind: completed ? "" : "danger" });
+  if (!confirmed) return;
+  const result = await api("DELETE", `/moving-requests/${request.id}`);
+  showNotice(result.ok ? "ok" : "error", !result.ok ? errorText(result)
+    : completed ? `${request.reference} was removed from your list.` : `Request ${request.reference} was deleted.`);
+  go("home");
 }
 
 // ----- sign in and sign out ---------------------------------------------------------------------------
@@ -191,11 +243,16 @@ function renderStartPage() {
       <form id="login-form" class="card login">
         <h2>Sign in</h2>
         <label>Username <input name="username" autocomplete="username" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <label>Password <span class="password">
+          <input name="password" type="password" autocomplete="current-password" required>
+          <button type="button" id="show-password" aria-label="Show password" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>
+          </button></span></label>
         <div id="login-error"></div>
         <button type="submit" class="primary">Sign in</button>
         <div class="demo">
-          <strong>Try a demo account</strong> (fictional; password = username + <code>-demo-2026</code>):
+          <strong>Try a demo account</strong> (all fictional). Click a name to sign in, or type it yourself.
+          The password has this format: <code>username-demo-2026</code>, for example <code>lena-demo-2026</code>.
           <div class="chips">${DEMO_USERS.map(([name, role]) =>
             `<button type="button" data-demo="${name}">${name} · ${role}</button>`).join("")}</div>
         </div>
@@ -216,6 +273,13 @@ function renderStartPage() {
       <p class="muted">Example: 90 km, 10.5 m³ and 3 floors without lift give an estimate of CHF 1,400 and the range CHF 1,200 – 1,600.</p>
     </section>`;
   const form = document.getElementById("login-form");
+  document.getElementById("show-password").onclick = (event) => {
+    const button = event.currentTarget;
+    const show = form.password.type === "password";
+    form.password.type = show ? "text" : "password";
+    button.setAttribute("aria-pressed", show);
+    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  };
   view.onclick = (event) => {
     const name = event.target.dataset.demo;
     if (!name) return;
@@ -262,12 +326,17 @@ async function renderMyRequests() {
         <p>${accepted ? `Booked with <strong>${escapeHtml(companyName(accepted.companyId))}</strong> for ${chf(accepted.price)}`
           : list.length ? `<strong>${list.length}</strong> offer${list.length > 1 ? "s" : ""}, lowest ${chf(best.price)}`
           : `<span class="muted">No offers yet</span>`}</p>
-        <div class="actions"><button data-open="${r.id}">${list.some((o) => o.status === "pending") ? "Compare offers" : "Open"}</button></div>
+        <div class="actions"><button data-open="${r.id}">${list.some((o) => o.status === "pending") ? "Compare offers" : "Open"}</button>
+          ${REMOVE_TEXT[r.status] ? `<button class="quiet" data-remove="${r.id}" aria-label="${REMOVE_TEXT[r.status]}: ${escapeHtml(r.reference)}">${REMOVE_TEXT[r.status]}</button>` : ""}</div>
       </div>`; }).join("")}</div>`
       : emptyState(`You have no moving requests yet. Click "New request" to describe your move.`)}`;
   view.onclick = (event) => {
     if (event.target.dataset.open) go("detail", Number(event.target.dataset.open));
     if (event.target.dataset.pageLink) go(event.target.dataset.pageLink);
+    if (event.target.dataset.remove) {
+      const request = requests.data.find((r) => r.id === Number(event.target.dataset.remove));
+      removeRequest(request, offersOf(request.id).length);
+    }
   };
 }
 
@@ -297,7 +366,7 @@ function renderRequestForm(existing) {
         ${furnitureTypes.map((f) => `<div class="stepper">
           <span class="name">${escapeHtml(f.name)}</span>
           <button type="button" class="secondary" data-step="-1" data-type="${f.id}" aria-label="Less ${escapeHtml(f.name)}">−</button>
-          <output id="quantity-${f.id}">${quantity(f.id)}</output>
+          <input type="number" id="quantity-${f.id}" min="0" step="1" inputmode="numeric" value="${quantity(f.id)}" aria-label="Number of ${escapeHtml(f.name)}">
           <button type="button" class="secondary" data-step="1" data-type="${f.id}" aria-label="More ${escapeHtml(f.name)}">+</button>
           <span class="muted">${f.volumeM3} m³ each</span></div>`).join("")}
       </div></fieldset>
@@ -309,6 +378,13 @@ function renderRequestForm(existing) {
       </div>
     </form>`;
   const formElement = document.getElementById("request-form");
+  // The number can be typed or changed with the buttons; an empty or negative input counts as 0.
+  const quantityInput = (id) => document.getElementById(`quantity-${id}`);
+  const readQuantity = (id) => Math.max(0, Math.floor(Number(quantityInput(id).value) || 0));
+  for (const f of furnitureTypes) {
+    quantityInput(f.id).onfocus = (event) => event.target.select();
+    quantityInput(f.id).onchange = (event) => { event.target.value = readQuantity(f.id); };
+  }
   const readBody = () => {
     const form = new FormData(formElement);
     const address = (prefix) => ({
@@ -320,7 +396,7 @@ function renderRequestForm(existing) {
       distanceKm: Number(form.get("distanceKm")), movingDate: form.get("movingDate"),
       // only the furniture types with a quantity are sent
       items: furnitureTypes.map((f) => ({ furnitureTypeId: f.id,
-        quantity: Number(document.getElementById(`quantity-${f.id}`).textContent) })).filter((i) => i.quantity > 0),
+        quantity: readQuantity(f.id) })).filter((i) => i.quantity > 0),
     };
   };
   const clearReview = () => { document.getElementById("review").innerHTML = ""; };
@@ -329,8 +405,7 @@ function renderRequestForm(existing) {
   view.onclick = async (event) => {
     const { step, type } = event.target.dataset;
     if (step) {
-      const output = document.getElementById(`quantity-${type}`);
-      output.textContent = Math.max(0, Number(output.textContent) + Number(step));
+      quantityInput(type).value = Math.max(0, readQuantity(type) + Number(step));
       clearReview();
     }
     if (event.target.id === "cancel") existing ? go("detail", existing.id) : go("home");
@@ -386,10 +461,11 @@ async function renderCustomerDetail(requestId) {
     <div class="card">${progress(r.status)}${requestSummary(r)}
       <div class="actions">
         ${canChange ? `<button class="secondary" id="edit">Change request</button>` : ""}
-        ${canDelete ? `<button class="danger" data-confirm="delete">Delete request</button>` : ""}
         <button class="secondary" id="back">Back to my requests</button>
+        ${REMOVE_TEXT[r.status] ? `<button class="quiet" id="remove">${canDelete ? "Delete request" : "Remove from list"}</button>` : ""}
       </div>
-      ${canChange || !canDelete ? "" : `<p class="muted">A request can only be changed while it has no offers.</p>`}
+      ${r.status === "offers_received" ? `<p class="muted">A request can only be changed while it has no offers.</p>` : ""}
+      ${r.status === "assigned" ? `<p class="muted">This move is booked. The booking is binding, so the request cannot be changed or deleted.</p>` : ""}
     </div>
     <h3>Offers (${list.length})</h3>
     ${list.length ? list.map((o) => `<div class="card offer ${o === lowest && list.filter((x) => x.status === "pending").length > 1 ? "best" : ""}">
@@ -400,32 +476,29 @@ async function renderCustomerDetail(requestId) {
       </div>
       <div class="price">${chf(o.price)}</div>
       ${priceBar(o.price, r)}
-      ${o.status === "pending" && canDelete ? `<div class="actions"><button class="primary" data-confirm="accept" data-offer="${o.id}">Accept this offer</button></div>` : ""}
+      ${o.status === "pending" && canDelete ? `<div class="actions"><button class="primary" data-accept="${o.id}">Accept this offer</button></div>` : ""}
     </div>`).join("") : emptyState("No offers yet. Moving companies see your request on the marketplace.")}`;
   view.onclick = async (event) => {
     const target = event.target;
     if (target.id === "edit") return go("edit", r);
     if (target.id === "back") return go("home");
-    if (target.dataset.confirm) {
-      // Accepting and deleting cannot be undone, so the second click on the same button confirms.
-      if (!target.dataset.armed) {
-        target.dataset.armed = "yes";
-        target.textContent = target.dataset.confirm === "accept" ? "Confirm: accept this offer (binding)" : "Confirm: delete this request";
-        return;
-      }
-      const result = target.dataset.confirm === "accept"
-        ? await api("POST", `/offers/${target.dataset.offer}/accept`)
-        : await api("DELETE", `/moving-requests/${r.id}`);
-      if (!result.ok) {
-        showNotice("error", errorText(result));
-        return target.dataset.confirm === "accept" ? go("detail", r.id) : null;  // refresh the list of offers
-      }
-      if (target.dataset.confirm === "delete") {
-        showNotice("ok", `Request ${r.reference} was deleted.`);
-        return go("home");
-      }
-      showNotice("ok", `Offer accepted. Your move is booked with ${companyName(result.data.companyId)} for CHF ${result.data.price}.`);
-      go("detail", r.id);
+    if (target.id === "remove") return removeRequest(r, list.length);
+    if (target.dataset.accept) {
+      const offer = list.find((o) => o.id === Number(target.dataset.accept));
+      const others = list.filter((o) => o.status === "pending").length - 1;
+      const confirmed = await confirmDialog({
+        title: "Book this move?",
+        html: `<div class="summary"><p><strong>${escapeHtml(companyName(offer.companyId))}</strong></p>
+            <p class="total">${chf(offer.price)}</p>
+            <p class="muted">${route(r)} · ${formatDate(r.movingDate)}</p></div>
+          <p><strong>This booking is binding</strong> and cannot be undone.${others > 0
+            ? ` The other ${others === 1 ? "offer" : `${others} offers`} will be declined automatically.` : ""}</p>`,
+        button: "Book now (binding)", kind: "primary" });
+      if (!confirmed) return;
+      const result = await api("POST", `/offers/${offer.id}/accept`);
+      showNotice(result.ok ? "ok" : "error", result.ok
+        ? `Offer accepted. Your move is booked with ${companyName(result.data.companyId)} for ${chf(result.data.price)}.` : errorText(result));
+      go("detail", r.id);  // also after an error: refreshes the list of offers
     }
   };
 }
@@ -538,11 +611,13 @@ async function renderMyOffers() {
   view.onclick = async (event) => {
     const target = event.target;
     if (!target.dataset.withdraw) return;
-    if (!target.dataset.armed) {
-      target.dataset.armed = "yes";
-      target.textContent = "Confirm withdraw";
-      return;
-    }
+    const { request: r, offer: o } = rows.find((row) => row.offer.id === Number(target.dataset.withdraw));
+    const confirmed = await confirmDialog({
+      title: "Withdraw this offer?",
+      html: `<div class="summary"><p class="total">${chf(o.price)}</p><p class="muted">${escapeHtml(r.reference)} · ${route(r)} · ${formatDate(r.movingDate)}</p></div>
+        <p>The customer no longer sees this offer. While the request is open you can submit a new one.</p>`,
+      button: "Withdraw offer", kind: "danger" });
+    if (!confirmed) return;
     const result = await api("DELETE", `/offers/${target.dataset.withdraw}`);
     showNotice(result.ok ? "ok" : "error", result.ok ? "The offer was withdrawn." : errorText(result));
     renderMyOffers();

@@ -173,7 +173,7 @@ All example data is fictional.
 5. A company can have only one offer per request at a time. It can withdraw a pending offer and submit a new one.
 6. Offers are only possible while the request is `open` or `offers_received`.
 7. A customer can only accept a `pending` offer of a request that is not yet `assigned`. Accepting is one step: the offer becomes `accepted`, all other offers of the request become `declined` and the request becomes `assigned`. A request never has more than one accepted offer.
-8. A request can only be edited while it is `open`, and deleted as long as it is not `assigned`. Deleting really removes the request together with its pending offers.
+8. A request can only be edited while it is `open`. Before the booking (`open`, `offers_received`) the customer can delete it; this really removes the request together with its pending offers. An `assigned` request is binding and cannot be deleted. A `completed` move can be removed from the customer's list; the company keeps its record of the job.
 9. An offer cannot be edited. A company can withdraw (delete) its own offer while it is `pending`; if it was the last pending offer, the request returns to `open`. An accepted offer is binding and cannot be withdrawn.
 10. An `assigned` request becomes `completed` automatically once its moving date has passed. Nobody sets this status manually in version 1.
 
@@ -185,7 +185,7 @@ The interface does not repeat the rules: it sends the input to the API and shows
 | Find suitable jobs | Read open requests (with filters) | Date range, region | List of requests with date, route, volume, range |
 | Inspect a job | Read one request | Request ID 1042 | All details incl. range; no contact data before acceptance |
 | Correct a mistake | Change a request | Changed furniture list | Updated request and recalculated range — only while `open`, otherwise a conflict error |
-| Cancel a move | Remove (delete) a request | Request ID | Request and its pending offers are deleted — only while not `assigned`, otherwise a conflict error |
+| Cancel a move | Remove (delete) a request | Request ID | Request and its pending offers are deleted before the booking; a conflict error while booked; a completed move is removed from the list |
 | Make an offer | Create an offer | `data/create-offer.json` | Offer `pending` — or error: outside range / already offered / request no longer accepts offers |
 | Withdraw an offer | Remove (delete) an offer | Offer ID | Offer deleted — only while `pending`; a conflict error once it is accepted |
 | Compare offers | Read offers of my request | Request ID | List of offers with company, price, message |
@@ -202,7 +202,7 @@ These are the ideas in plain language. The contract with the concrete endpoints 
 | Scope of version 1 | Decided: Workflows A and B plus accepting an offer; payment, chat, maps API, reviews and verification are out | Done |
 | Moving date | Decided: the date must not lie in the past (earlier draft: 7 days minimum lead time, dropped) | Done: checked when a request is created or changed (rule 1, `service.calculated_fields`) |
 | Request reference | Decided: `MM-<ID>` is built from the request ID and not stored | Done: read-only field `reference` in the contract and the API |
-| Deleting a request | Decided: real delete while not `assigned`; its pending offers are deleted with it | Done: `DELETE /moving-requests/{id}` |
+| Deleting a request | Decided: real delete before the booking, together with the pending offers; a booked move cannot be deleted; a completed move is only hidden from the customer's list | Done: `DELETE /moving-requests/{id}` |
 | Changing or withdrawing an offer | Decided: offers cannot be edited; a pending offer can be withdrawn (deleted) and replaced by a new one; an accepted offer is binding; accepting an offer that no longer exists gives an error | Done (rules 5, 6, 7 and 9) |
 | Accepted offer | Decided: no `acceptedOfferId` on the request; the accepted offer is the offer with status `accepted` | Done in the data model draft |
 | Who sets a request to `completed`? | Decided: automatically after the moving date has passed; no manual step | Done: the status is derived when the request is read (`service.present`); it is not stored |
@@ -265,6 +265,7 @@ In this coaching we discussed the integrated application and the next steps towa
 - The sample dates were moved to March 2027, so that the demo data lies in the future when the project is evaluated.
 - Contract, tests and this README updated.
 - Interface: more demo data (10 requests, 5 customers, 14 offers, 8 furniture types), summary figures on every page, a progress bar for each request (published → offers received → booked → completed), an offer comparison that marks the lowest price and shows where each price lies in the range, a start page that explains the idea and the price formula, one-click demo sign-in, empty states, and a phone layout in which tables become cards. Screens: see [The interface (Milestone 4)](#the-interface-milestone-4).
+- Final polish of the interface (16 December): booking, deleting and withdrawing are confirmed in a window in front of the greyed-out page; furniture quantities can be typed; the password can be shown; error messages are plain sentences without status codes (the API still returns them); a completed move can be removed from the list (rule 8).
 
 ### Milestone progress
 
@@ -324,7 +325,7 @@ The services receive the database engine and the current date through their cons
 | 5 One offer per company and request | implemented | `service.create_offer` → 409 |
 | 6 Request must accept offers | implemented | `service.create_offer` → 409 |
 | 7 Accept an offer | implemented | `service.accept_offer` → 404 / 409 |
-| 8 Edit only while `open`; delete only while not assigned | implemented | `service.replace_moving_request`, `service.delete_moving_request` → 409 |
+| 8 Edit only while `open`; delete before the booking; remove a completed move from the list | implemented | `service.replace_moving_request`, `service.delete_moving_request` → 409 |
 | 9 Withdraw only while pending; last pending offer → request `open` | implemented | `service.delete_offer` → 409 |
 | 10 `completed` after the moving date | implemented | `service.present` (derived when the request is read, not stored) |
 
@@ -348,7 +349,7 @@ customer 1 ──< moving_request 1 ──< request_item >── 1 furniture_typ
 | `customer`, `company`, `company_region` | `id`; `company_region` (`company_id`, `canton`) | Customers, companies and the cantons a company serves |
 | `account` | `id`; `customer_id` or `company_id` | Login: username, Argon2 password hash and role |
 | `user_session` | SHA-256 of the token; `account_id` | Active sessions with CSRF token and expiry (8 hours) |
-| `moving_request` | `id` (AUTOINCREMENT, never reused); `customer_id` | Addresses, distance, date, volume, price range and status |
+| `moving_request` | `id` (AUTOINCREMENT, never reused); `customer_id` | Addresses, distance, date, volume, price range, status and `hidden_by_customer` (completed move removed from the list) |
 | `request_item` | (`moving_request_id`, `furniture_type_id`) | Quantity per furniture type; deleted with the request (`ON DELETE CASCADE`) |
 | `offer` | `id` (AUTOINCREMENT); `moving_request_id`, `company_id`, unique together | Price, message and status; deleted with the request |
 
@@ -456,7 +457,18 @@ Only this one process has to keep running (stop it with `Ctrl+C`). Open:
 - http://127.0.0.1:8000 — the interface (start page with the login; the address leads to `/app/`)
 - http://127.0.0.1:8000/docs — the interactive API documentation (Swagger UI)
 
-On the first start the database file `movematch.db` is created and filled with the fictional seed data from `movematch/seed.json`. To reset everything, stop the server, delete `movematch.db` and start again. Optional settings: `MOVEMATCH_DATABASE=<path>` uses another database file; `MOVEMATCH_SECURE_COOKIES=1` marks the session cookie as HTTPS-only.
+On the first start the database file `movematch.db` is created and filled with the fictional seed data from `movematch/seed.json`.
+
+**Optional: reset the demo data.** Only needed if you want to start the demo again from the beginning. Stop the server with `Ctrl+C`, then:
+
+```
+rm -f movematch.db                 # Windows: del movematch.db
+python -m uvicorn main:app
+```
+
+The database is created again with the original data. Reload the page and sign in again. `Ctrl+C` also works on a Mac (not `Cmd+C`).
+
+Optional settings: `MOVEMATCH_DATABASE=<path>` uses another database file; `MOVEMATCH_SECURE_COOKIES=1` marks the session cookie as HTTPS-only.
 
 ### Demo accounts (fictional)
 
@@ -491,7 +503,7 @@ All data is fictional; use a moving date in the future.
 1. Sign in as **lena**. **New request**: 4057 Basel, floor 3 → 8004 Zürich, floor 1 with lift, 90 km, a date in the future, 1 sofa, 1 bed, 2 wardrobes, 20 boxes. **Calculate price range** shows the review with CHF 1200 – 1600; nothing is saved yet. **Publish request** saves it.
 2. Try a date in the past: the message appears below the form, the input stays and nothing is saved.
 3. **Sign out**, sign in as **keller**. **Marketplace**: filter by "Zürich", open the new request, enter 1750 (rejected, range shown), then 1450 (saved, listed under **My offers**).
-4. Sign in as **lena** again: open the request, **Accept offer** and confirm. The request is `assigned`, the offer `accepted`.
+4. Sign in as **lena** again: open the request, click **Accept this offer** and then **Book now (binding)** in the confirmation window. The request is `assigned`, the offer `accepted`.
 5. Access check: sign in as **marc**; Lena's request does not appear under **My requests**, and the API answers `403` for `GET /moving-requests/1042`.
 
 ### Demo (Swagger UI or curl)
@@ -547,18 +559,20 @@ The tests use Argon2 with lower cost settings to run quickly (`tests/conftest.py
 
 ### What we checked by hand
 
-Run through in Chrome against a fresh database on 6 December 2026 (a scripted browser run that clicks through the interface like a user); every success was confirmed by reading the data back from the API.
+Run through in Chrome against a fresh database on 6 December 2026 and again after the last changes on 16 December 2026 (a scripted browser run that clicks through the interface like a user); every success was confirmed by reading the data back from the API.
 
 | Case | Action or input | Expected result | Observed result |
 |---|---|---|---|
-| Wrong login | `lena` with a wrong password | Message at the form, no session | "Username or password is wrong. (HTTP 401)" below the form |
+| Wrong login | `lena` with a wrong password | Message at the form, no session | "Username or password is wrong." below the form (API: 401) |
 | Review step | Lena enters the sample move and clicks **Calculate price range** | Review with 10.5 m³ and CHF 1200 – 1600, nothing saved | As expected; `GET /moving-requests` still returned only MM-1042 |
 | Publish | **Publish request** | Request MM-1048 `open` | "Request MM-1048 is published. Price range: CHF 1200 – 1600." |
 | Marketplace filter | `keller` filters by "zürich" | MM-1042, MM-1033 and MM-1048 | As expected |
-| Price outside the range | `keller` offers CHF 1750 | 422, input kept | "Price: must be between 1200 and 1600 CHF. (HTTP 422)" at the price field |
+| Price outside the range | `keller` offers CHF 1750 | 422, input kept | "Price must be between 1200 and 1600 CHF." at the price field (API: 422) |
 | Offer and "My offers" | `keller` offers CHF 1450 | Offer `pending`, listed with the other offers of Keller; "waiting for the customer" goes from 1 to 2 | As expected |
 | Page reload | Reload the page while signed in | Still signed in (session cookie) | As expected |
-| Accept | `lena` accepts the offer and confirms | Request `assigned`, offer `accepted` | "Offer accepted. Your move is booked with Umzüge Keller GmbH for CHF 1450." |
+| Accept | `lena` accepts the offer and confirms | Request `assigned`, offer `accepted` | "Offer accepted. Your move is booked with Umzüge Keller GmbH for CHF 1'450." |
+| Confirmation window | Close it with the X, the Escape key or a click beside it | Nothing is booked or deleted | As expected; both offers stayed `pending` |
+| Delete and remove | `lena` deletes MM-1048 and removes the completed MM-1019 from the list | MM-1048 deleted; MM-1019 gone for Lena, still visible for the company | As expected; `rhein` still sees MM-1019 under "My offers" |
 | Phone layout | Width 390 px | One column, readable | As expected |
 | Denied access | Requests of other users, wrong role, missing CSRF token, signed out | 403 / 401, data unchanged | Covered by `tests/test_security.py` (all passing) |
 

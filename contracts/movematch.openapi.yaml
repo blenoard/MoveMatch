@@ -376,12 +376,14 @@ paths:
       operationId: deleteMovingRequest
       summary: Delete a moving request
       description: |
-        Really deletes the request and its pending offers; only while it is not `assigned` (rule 8).
+        Before the booking, the request and its pending offers are really deleted. A booked move
+        (`assigned`) is binding: 409. A `completed` move is only removed from the customer's list;
+        the company keeps its record (rule 8).
         Only the customer of the request may delete it.
       x-implementation-status: tested
       responses:
         "204":
-          description: Deleted.
+          description: Deleted, or removed from the list if the move is completed.
         "401": {$ref: "#/components/responses/Unauthenticated"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404":
@@ -390,7 +392,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
         "409":
-          description: The request is already assigned.
+          description: The move is booked and has not taken place yet.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
