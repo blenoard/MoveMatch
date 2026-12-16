@@ -4,7 +4,7 @@
 
 **Quick start:** `pip install -r requirements-test.txt`, then `python -m uvicorn main:app`, open http://127.0.0.1:8000 and sign in as `lena` / `lena-demo-2026` (customer) or `keller` / `keller-demo-2026` (moving company). Details in [Execution](#5-execution); what version 1 does not cover in [Known limitations](#known-limitations).
 
-**Presentation recording (max. 20 minutes):** *the link is added here after the upload to the Teams channel.*
+**Presentation recording (max. 20 minutes):** [MoveMatch presentation](https://fhnw365.sharepoint.com/:v:/t/E-AS26-Web-Applications_M365-Basel4/IQBB8qN_rOwzQZbhLSrjQ69VAS4Ez9EY2L3as34iF18JKQE?e=M86aX7)
 
 ## Project overview
 
